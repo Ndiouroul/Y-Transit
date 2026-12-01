@@ -124,7 +124,7 @@ services:
     image: y-transit/app:dev
     environment: *app-env
     ports:
-      - "${APP_PORT:-8003}:8000"
+      - "5001:8000"
     volumes:
       - ./storage:/app/storage
     depends_on:

@@ -18,7 +18,7 @@
 | PostgreSQL | transactions et données relationnelles | `5435` |
 | ArangoDB | graphe métier (collections + arêtes) | `8532` |
 | SeaweedFS (S3) | images, documents, médias | `8336` |
-| Application | API / interface web | `8003` |
+| Application | API / interface web | `5001` |
 | Redpanda | événements de domaine | `9095` |
 
 ## Fichiers ajoutés

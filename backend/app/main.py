@@ -22,3 +22,11 @@ app = FastAPI(title="Y-Transit backend", version="0.0.0-reconstruction")
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok", "project": settings.project, "placeholder": True}
+
+@app.get("/")
+async def index() -> dict:
+    return {
+        "message": "Y-Transit —placeholder",
+        "docs": "/docs",
+        "health": "/health",
+    }
