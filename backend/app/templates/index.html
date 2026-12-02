@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Y-Transit — Mobilité & transport</title>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --teal: #0d9488;
+            --teal-dark: #0f766e;
+            --teal-soft: #ccfbf1;
+            --ink: #0b1f2a;
+            --slate: #334155;
+            --muted: #64748b;
+            --line: #e2e8f0;
+            --bg: #f7fafc;
+            --amber: #f59e0b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Manrope', system-ui, sans-serif; background: var(--bg); color: var(--slate); line-height: 1.65; }
+        a { color: inherit; }
+        .container { max-width: 1160px; margin: 0 auto; padding: 0 22px; }
+        .nav { background: var(--ink); color: #fff; position: sticky; top: 0; z-index: 10; }
+        .nav .container { display: flex; align-items: center; justify-content: space-between; min-height: 66px; gap: 18px; flex-wrap: wrap; }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem; letter-spacing: -0.01em; }
+        .brand .mark { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--teal), #2dd4bf); display: grid; place-items: center; font-size: 1rem; }
+        .nav-links { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+        .nav-links a { text-decoration: none; font-size: 0.92rem; color: #cbd5e1; }
+        .nav-links a:hover { color: #fff; }
+        .nav-auth { display: flex; align-items: center; gap: 10px; }
+        .nav-auth a { text-decoration: none; font-size: 0.9rem; }
+        .nav-login { color: #e2e8f0; padding: 8px 12px; }
+        .nav-signup { background: var(--teal); color: #fff; padding: 9px 16px; border-radius: 8px; font-weight: 700; }
+        .nav-signup:hover { background: var(--teal-dark); }
+        .nav-user { color: #99f6e4; font-size: 0.86rem; }
+        .hero { background: radial-gradient(circle at 85% 10%, #134e4a 0%, var(--ink) 58%); color: #fff; padding: 86px 0 78px; }
+        .eyebrow { display: inline-block; background: rgba(13,148,136,0.22); color: #5eead4; border: 1px solid rgba(94,234,212,0.4); padding: 6px 14px; border-radius: 999px; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; }
+        .hero h1 { font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.12; margin: 20px 0 16px; max-width: 780px; letter-spacing: -0.02em; }
+        .hero h1 span { color: #2dd4bf; }
+        .hero p { color: #cbd5e1; max-width: 620px; font-size: 1.05rem; }
+        .hero-actions { display: flex; gap: 14px; margin-top: 30px; flex-wrap: wrap; }
+        .btn { display: inline-block; padding: 13px 26px; border-radius: 9px; text-decoration: none; font-weight: 700; font-size: 0.95rem; transition: transform 0.2s, background 0.2s; }
+        .btn-primary { background: var(--teal); color: #fff; }
+        .btn-primary:hover { background: var(--teal-dark); transform: translateY(-2px); }
+        .btn-ghost { border: 1px solid rgba(203,213,225,0.5); color: #e2e8f0; }
+        .btn-ghost:hover { background: rgba(255,255,255,0.08); }
+        .section { padding: 64px 0; }
+        .section-title { text-align: center; margin-bottom: 40px; }
+        .section-title h2 { font-size: 1.9rem; color: var(--ink); letter-spacing: -0.01em; }
+        .section-title p { color: var(--muted); margin-top: 8px; }
+        .grid { display: grid; gap: 22px; }
+        .grid-4 { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+        .grid-3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+        .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 26px; transition: transform 0.2s, box-shadow 0.2s; }
+        .card:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(11,31,42,0.08); }
+        .card .icon { width: 46px; height: 46px; border-radius: 11px; background: var(--teal-soft); color: var(--teal-dark); display: grid; place-items: center; font-size: 1.25rem; margin-bottom: 16px; }
+        .card h3 { color: var(--ink); font-size: 1.05rem; margin-bottom: 8px; }
+        .card p { color: var(--muted); font-size: 0.93rem; }
+        .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; counter-reset: step; }
+        .step { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 26px; position: relative; }
+        .step::before { counter-increment: step; content: counter(step); position: absolute; top: -14px; left: 24px; width: 30px; height: 30px; border-radius: 50%; background: var(--teal); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 0.9rem; }
+        .step h3 { color: var(--ink); margin: 8px 0 6px; font-size: 1rem; }
+        .step p { color: var(--muted); font-size: 0.9rem; }
+        .stats { background: var(--ink); color: #fff; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 24px; text-align: center; }
+        .stat strong { display: block; font-size: 2.1rem; color: #2dd4bf; }
+        .stat span { color: #94a3b8; font-size: 0.9rem; }
+        .cta { background: linear-gradient(135deg, var(--teal), #0891b2); color: #fff; border-radius: 18px; padding: 48px 36px; text-align: center; }
+        .cta h2 { font-size: 1.8rem; margin-bottom: 10px; }
+        .cta p { color: #ccfbf1; margin-bottom: 24px; }
+        .cta .btn { background: #fff; color: var(--teal-dark); }
+        .flash { padding: 12px 16px; border-radius: 9px; margin-bottom: 18px; font-size: 0.9rem; }
+        .flash.success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .flash.danger { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .flash.info { background: #e0f2fe; color: #0c4a6e; border: 1px solid #bae6fd; }
+        footer { background: var(--ink); color: #94a3b8; text-align: center; padding: 26px 0; font-size: 0.88rem; }
+    </style>
+</head>
+<body>
+    <nav class="nav">
+        <div class="container">
+            <span class="brand"><span class="mark">YT</span> Y-Transit</span>
+            <span class="nav-links">
+                <a href="/">Accueil</a>
+                <a href="/api/v1/vehicules">Véhicules</a>
+                <a href="/api/v1/clients">Clients</a>
+                <a href="/docs">API</a>
+                <a href="/health">Santé</a>
+            </span>
+            <span class="nav-auth">{{ auth }}</span>
+        </div>
+    </nav>
+
+    <header class="hero">
+        <div class="container">
+            {{ flash }}
+            <span class="eyebrow">Mobilité urbaine & interurbaine</span>
+            <h1>Déplacez-vous autrement avec <span>Y-Transit</span>.</h1>
+            <p>
+                Réservez vos trajets, suivez vos véhicules et pilotez votre flotte
+                depuis une plateforme unique, pensée pour les opérateurs de transport.
+            </p>
+            <div class="hero-actions">
+                <a class="btn btn-primary" href="/register">Créer un compte</a>
+                <a class="btn btn-ghost" href="/login">Se connecter</a>
+            </div>
+        </div>
+    </header>
+
+    <section class="section">
+        <div class="container">
+            <div class="section-title">
+                <h2>Tout votre réseau, au même endroit</h2>
+                <p>Des outils simples pour les voyageurs comme pour les exploitants.</p>
+            </div>
+            <div class="grid grid-4">
+                <article class="card">
+                    <div class="icon">◉</div>
+                    <h3>Réservation</h3>
+                    <p>Réservez une place en quelques secondes et recevez votre confirmation immédiatement.</p>
+                </article>
+                <article class="card">
+                    <div class="icon">➜</div>
+                    <h3>Suivi des trajets</h3>
+                    <p>Suivez l'état de vos trajets et l'affectation des véhicules en temps réel.</p>
+                </article>
+                <article class="card">
+                    <div class="icon">▤</div>
+                    <h3>Gestion de flotte</h3>
+                    <p>Centralisez véhicules, lignes et arrêts dans un référentiel unique.</p>
+                </article>
+                <article class="card">
+                    <div class="icon">⚙</div>
+                    <h3>API ouverte</h3>
+                    <p>Intégrez Y-Transit à vos outils grâce à une API REST documentée.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" style="padding-top:0;">
+        <div class="container">
+            <div class="section-title">
+                <h2>Comment ça marche ?</h2>
+                <p>Trois étapes pour commencer votre voyage.</p>
+            </div>
+            <div class="steps">
+                <div class="step">
+                    <h3>Créez votre compte</h3>
+                    <p>Renseignez vos informations et accédez à votre espace personnel.</p>
+                </div>
+                <div class="step">
+                    <h3>Choisissez votre trajet</h3>
+                    <p>Consultez les lignes disponibles et sélectionnez votre départ.</p>
+                </div>
+                <div class="step">
+                    <h3>Voyagez sereinement</h3>
+                    <p>Recevez votre confirmation et suivez votre trajet jusqu'à l'arrivée.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="stats section">
+        <div class="container">
+            <div class="stats-grid">
+                <div class="stat"><strong>+120</strong><span>Lignes desservies</span></div>
+                <div class="stat"><strong>24/7</strong><span>Réservation en ligne</span></div>
+                <div class="stat"><strong>99%</strong><span>Trajets confirmés</span></div>
+                <div class="stat"><strong>API</strong><span>Intégration ouverte</span></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <div class="cta">
+                <h2>Votre prochain trajet commence ici</h2>
+                <p>Créez un compte et réservez votre place dès maintenant.</p>
+                <a class="btn" href="/register">Commencer maintenant</a>
+            </div>
+        </div>
+    </section>
+
+    <footer>Y-Transit — {{ project }} — Reconstruction 2026</footer>
+</body>
+</html>
