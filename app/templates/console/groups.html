@@ -1,0 +1,9 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Groupes{% endblock %}
+{% block main %}
+{% call page_head('Groupes territoriaux') %}{% endcall %}
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Groupe</th><th>Commune</th><th>État</th><th>Santé</th><th>Capacité commerciale</th></tr></thead><tbody>
+{% for g in groups %}<tr><td><a href="{{ url_for('console.group', group_id=g.id) }}">{{ g.name }}</a></td><td>{{ g.commune.name }}</td><td>{{ badge(g.status) }}</td><td>{{ g.health_label or '—' }} {% if g.health_index %}<span class="small muted">({{ g.health_index | pct }})</span>{% endif %}</td><td>{{ g.commercial_capacity }} payant(s)</td></tr>
+{% else %}<tr><td class="muted">Aucun groupe.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

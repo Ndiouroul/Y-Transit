@@ -1,0 +1,29 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Packages{% endblock %}
+{% block main %}
+{% call page_head('Packages', 'Activation après confirmation du paiement. Les packages supérieurs s\'ouvrent sur proposition d\'upgrade.') %}{% endcall %}
+{% for p in proposals if p.status == 'proposed' %}
+<div class="notice" style="margin-bottom:1rem"><strong>Proposition d'upgrade : {{ p.from_package }} → {{ p.to_package }}</strong><div class="small">{{ p.reason }} — valable jusqu'au {{ p.expires_at | dt }}</div>
+  <div class="row" style="gap:.4rem;margin-top:.5rem"><form method="post">{{ csrf() }}<input type="hidden" name="action" value="upgrade"><input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="answer" value="yes"><button class="btn btn-sm btn-success">Accepter</button></form>
+  <form method="post">{{ csrf() }}<input type="hidden" name="action" value="upgrade"><input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="answer" value="no"><button class="btn btn-sm btn-outline">Refuser</button></form></div></div>
+{% endfor %}
+<div class="grid g3">
+{% for p in packages %}
+  {% set current = summary.package and summary.package.code == p.code %}
+  <div class="card tier {{ 'highlight' if current }}">
+    <h3>{{ p.name }} {% if current %}<span class="badge green">Actuel</span>{% endif %}</h3>
+    <span class="price">{{ p.price | fcfa if p.price else 'Gratuit' }}</span>
+    <div class="small muted">{{ p.monthly_quota }} offres / mois · compensation jusqu'à {{ p.compensation_cap }}</div>
+    {% if p.price and p.code in allowed %}
+    <form method="post" class="stack" style="gap:.4rem">{{ csrf() }}<input type="hidden" name="package" value="{{ p.code }}">
+      <select name="method">{% for k, v in METHODS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      <select name="when"><option value="now">Dès maintenant (cycle en cours)</option><option value="next">Au prochain cycle</option></select>
+      <button class="btn btn-sm">Souscrire</button></form>
+    {% elif p.price %}<span class="small muted"><i class="fa-solid fa-lock"></i> Accessible sur proposition d'upgrade</span>{% endif %}
+  </div>
+{% endfor %}
+</div>
+{% if proposals %}<div class="card" style="margin-top:1.2rem"><div class="card-head"><h3>Historique des propositions</h3></div><div class="table-wrap"><table class="table"><tbody>
+{% for p in proposals %}<tr><td>{{ p.created_at | dt }}</td><td>{{ p.from_package }} → {{ p.to_package }}</td><td>{{ badge(p.status) }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+{% endblock %}

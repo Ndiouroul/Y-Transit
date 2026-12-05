@@ -1,0 +1,13 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Historique{% endblock %}
+{% block main %}
+{% call page_head('Historique', 'Courses terminées et historique de disponibilité (base des simulations de compensation).') %}{% endcall %}
+<div class="grid g2">
+<div class="card"><div class="card-head"><h3>Courses</h3></div><div class="table-wrap"><table class="table"><tbody>
+{% for s in segments %}<tr><td><strong>{{ s.delivery.number }}</strong><div class="small muted">{{ s.completed_at | dt }} · {{ s.distance_km }} km{% if s.actual_duration_min is not none %} · {{ s.actual_duration_min }} min{% endif %}</div></td><td>{{ badge(s.status) }}</td></tr>{% else %}<tr><td class="muted">Aucune course.</td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="card"><div class="card-head"><h3>Disponibilités</h3></div><div class="table-wrap"><table class="table"><tbody>
+{% for a in availability %}<tr><td>{{ a.start_at | dt }}</td><td>{{ STATUS.get(a.previous_status, a.previous_status) }} → <strong>{{ STATUS.get(a.new_status, a.new_status) }}</strong></td><td class="small muted">{{ a.reason }}</td></tr>{% endfor %}
+</tbody></table></div></div></div>
+{% endblock %}

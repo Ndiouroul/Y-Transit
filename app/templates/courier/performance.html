@@ -1,0 +1,20 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Performance{% endblock %}
+{% block main %}
+{% call page_head('Ma performance', 'Fenêtre de 90 jours. Ces indicateurs déterminent les propositions d\'upgrade et les recommandations.') %}{% endcall %}
+<div class="grid g4">
+  {{ stat('Score de fiabilité', score | pct, 'fa-gauge-high', courier.trust_level) }}
+  {{ stat('Livraisons réussies', m.deliveries, 'fa-flag-checkered', 'échecs : ' ~ m.failed) }}
+  {{ stat('Ponctualité', m.on_time_rate | pct, 'fa-clock') }}
+  {{ stat('Note moyenne', (m.avg_rating ~ ' / 5') if m.avg_rating else '—', 'fa-star', m.ratings ~ ' avis') }}
+  {{ stat('Acceptation', m.acceptance_rate | pct, 'fa-thumbs-up', m.presented ~ ' offres présentées') }}
+  {{ stat('Expirations', m.expiry_rate | pct, 'fa-hourglass-end') }}
+  {{ stat('Taux de réussite', m.success_rate | pct, 'fa-circle-check') }}
+  {{ stat('Litiges', m.disputes, 'fa-triangle-exclamation') }}
+</div>
+<div class="card" style="margin-top:1.2rem"><div class="card-head"><h3>Évaluations reçues</h3></div><div class="table-wrap"><table class="table"><tbody>
+{% for r in ratings %}<tr><td>{{ r.created_at | dt }}</td><td>{% for i in range(r.score) %}<i class="fa-solid fa-star c-sun"></i>{% endfor %}</td><td>{{ r.comment }}</td><td>{{ badge(r.status) }}</td>
+  <td>{% if not r.contested %}<details><summary class="small" style="cursor:pointer">Contester</summary><form method="post" class="stack" style="gap:.3rem">{{ csrf() }}<input type="hidden" name="rating_id" value="{{ r.id }}"><textarea name="text" rows="2" minlength="20" required></textarea><button class="btn btn-sm">Envoyer</button></form></details>{% else %}<span class="small muted">Contestée</span>{% endif %}</td></tr>
+{% else %}<tr><td class="muted">Aucune évaluation.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

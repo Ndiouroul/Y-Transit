@@ -1,0 +1,27 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Qualité{% endblock %}
+{% block main %}
+{% call page_head('Qualité, incidents et recommandations') %}{% endcall %}
+<div class="tabs" style="margin-bottom:1rem">{% for k, v in (('incidents', 'Incidents & litiges'), ('evaluations', 'Évaluations'), ('sanctions', 'Sanctions'), ('recommandations', 'Recommandations')) %}<a class="{{ 'active' if tab == k }}" href="{{ url_for('console.quality_page', tab=k) }}">{{ v }}</a>{% endfor %}</div>
+{% if tab == 'incidents' %}
+<div class="card"><div class="table-wrap"><table class="table"><tbody>
+{% for i in incidents %}<tr><td class="small">{{ i.created_at | dt }}</td><td><strong>{{ KINDS[i.kind] }}</strong> <span class="mono small">{{ i.code }}</span>{% if i.is_dispute %} <span class="badge red">Litige</span>{% endif %}<div>{{ i.description }}</div>{% if i.delivery_id %}<a class="small" href="{{ url_for('console.delivery', delivery_id=i.delivery_id) }}">Livraison</a>{% endif %}{% if i.resolution %}<div class="small muted">{{ i.resolution }}</div>{% endif %}</td><td>{{ badge(i.status) }}</td>
+  <td>{% if i.status == 'open' %}<form method="post" class="row" style="gap:.2rem">{{ csrf() }}<input type="hidden" name="action" value="resolve"><input type="hidden" name="incident_id" value="{{ i.id }}"><input name="resolution" placeholder="Résolution" required><button class="btn btn-sm">Résoudre</button></form>{% endif %}</td></tr>
+{% else %}<tr><td class="muted">Aucun incident ouvert.</td></tr>{% endfor %}</tbody></table></div><div class="card-foot"><a class="small" href="{{ url_for('console.quality_page', tab='incidents', etat='resolved') }}">Voir les incidents résolus</a></div></div>
+{% elif tab == 'evaluations' %}
+<div class="card"><div class="table-wrap"><table class="table"><tbody>
+{% for r in ratings %}<tr><td class="small">{{ r.created_at | dt }}</td><td>{% for i in range(r.score) %}<i class="fa-solid fa-star c-sun"></i>{% endfor %}</td><td>{{ r.comment }}{% if r.contested %}<div class="small">Contestation : {{ r.contest_text }}</div>{% endif %}</td><td>{{ badge(r.status) }}</td>
+  <td><form method="post" class="row" style="gap:.2rem">{{ csrf() }}<input type="hidden" name="action" value="moderate"><input type="hidden" name="rating_id" value="{{ r.id }}"><select name="status"><option value="published">Publier</option><option value="hidden">Masquer</option></select><input name="note" placeholder="Motif" required style="max-width:120px"><button class="btn btn-sm">OK</button></form></td></tr>
+{% else %}<tr><td class="muted">Aucune évaluation.</td></tr>{% endfor %}</tbody></table></div></div>
+{% elif tab == 'sanctions' %}
+<div class="card"><div class="table-wrap"><table class="table"><tbody>
+{% for s in sanctions %}<tr><td class="small">{{ s.created_at | dt }}</td><td><a href="{{ url_for('console.courier', courier_id=s.courier_id) }}">{{ s.courier.user.display_name }}</a></td><td>{{ TYPES[s.sanction_type] }} · {{ s.severity }}</td><td>{{ s.reason }}</td><td>{{ badge(s.status) }}</td></tr>{% else %}<tr><td class="muted">Aucune sanction.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% else %}
+<div class="card"><div class="table-wrap"><table class="table"><tbody>
+{% for r in recs %}<tr><td class="small">{{ r.created_at | dt }}</td><td><strong>{{ r.candidate_name }}</strong><div class="small muted">{{ r.candidate_email }} · {{ r.transport_type }}{{ ' · exceptionnelle' if r.exceptional }}</div>{% if r.review_note %}<div class="small">{{ r.review_note }}</div>{% endif %}</td><td>{{ badge(r.status) }}</td>
+  <td>{% if r.status in ('invited', 'registered') %}<form method="post" class="row" style="gap:.2rem">{{ csrf() }}<input type="hidden" name="action" value="reject_rec"><input type="hidden" name="rec_id" value="{{ r.id }}"><input name="note" placeholder="Motif" required><button class="btn btn-sm btn-outline">Refuser</button></form>{% endif %}</td></tr>
+{% else %}<tr><td class="muted">Aucune recommandation.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endif %}
+{% endblock %}

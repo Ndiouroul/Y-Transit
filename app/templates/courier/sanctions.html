@@ -1,0 +1,10 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Sanctions{% endblock %}
+{% block main %}
+{% call page_head('Sanctions', 'Toute sanction est motivée, datée et contestable. Une autre personne que l\'auteur examine la contestation.') %}{% endcall %}
+<div class="card"><div class="table-wrap"><table class="table"><tbody>
+{% for s in sanctions %}<tr><td><strong>{{ TYPES[s.sanction_type] }}</strong> {{ badge(s.status) }}<div class="small muted">{{ s.start_at | dt }}{% if s.end_at %} → {{ s.end_at | dt }}{% endif %}</div></td><td>{{ s.reason }}{% if s.contest_decision %}<div class="small muted">Décision : {{ s.contest_decision }}</div>{% endif %}</td>
+  <td>{% if s.status in ('active', 'ended') and not s.contest_text %}<details><summary class="small" style="cursor:pointer">Contester</summary><form method="post" class="stack" style="gap:.3rem">{{ csrf() }}<input type="hidden" name="sanction_id" value="{{ s.id }}"><textarea name="text" rows="3" minlength="20" required></textarea><button class="btn btn-sm">Envoyer</button></form></details>{% elif s.contest_text %}<span class="small muted">Contestation : {{ s.contest_text[:80] }}</span>{% endif %}</td></tr>
+{% else %}<tr><td class="muted">Aucune sanction.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

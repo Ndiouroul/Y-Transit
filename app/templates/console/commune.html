@@ -1,0 +1,35 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block main %}
+{% call page_head(c.name, c.department.name ~ ' · ' ~ c.code, url_for('console.territory')) %}{% endcall %}
+<div class="grid g4">
+  {{ stat('Coursiers actifs', cap.active_couriers ~ ' / ' ~ cap.density_limit, 'fa-motorcycle', 'densité autorisée') }}
+  {{ stat('Demande 30 j', cap.demand_30d, 'fa-route', cap.unassigned_30d ~ ' escaladée(s)') }}
+  {{ stat('Capacité opérationnelle', cap.operational_capacity, 'fa-gauge') }}
+  {{ stat('Saturation', cap.saturation | pct, 'fa-temperature-half') }}
+</div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Secteurs</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for s in c.sectors %}<tr><td><strong>{{ s.name }}</strong><div class="small muted">{{ KINDS[s.kind] }}</div></td><td class="small">accès ×{{ s.accessibility_index }} · activité ×{{ s.activity_index }}</td></tr>{% endfor %}</tbody></table></div>
+    <form class="card-foot form" method="post">{{ csrf() }}<input type="hidden" name="action" value="sector"><div class="row" style="gap:.3rem"><input name="name" placeholder="Nom du secteur" required><select name="kind">{% for k, v in KINDS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      <div class="row" style="gap:.3rem"><input name="center_lat" placeholder="Lat."><input name="center_lng" placeholder="Lng."><input name="radius_km" placeholder="Rayon km" value="1.5"><input name="accessibility_index" value="1" title="Indice d'accessibilité"><input name="activity_index" value="1" title="Indice d'activité"></div><button class="btn btn-sm">Ajouter</button></form></div>
+  <div class="card"><div class="card-head"><h3>Groupes</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for g in groups %}<tr><td><a href="{{ url_for('console.group', group_id=g.id) }}">{{ g.name }}</a></td><td>{{ badge(g.status) }}</td><td>{{ g.health_label or '—' }}</td></tr>{% else %}<tr><td class="muted">Aucun groupe.</td></tr>{% endfor %}</tbody></table></div>
+    <form class="card-foot form" method="post">{{ csrf() }}<input type="hidden" name="action" value="group"><input name="name" placeholder="Nom (facultatif)"><div class="row" style="gap:.6rem;flex-wrap:wrap">{% for s in c.sectors %}<label class="check"><input type="checkbox" name="sectors" value="{{ s.id }}"> {{ s.name }}</label>{% endfor %}</div>
+      <div class="row" style="gap:.3rem"><input name="max_members" value="15" style="max-width:90px"><input name="reason" placeholder="Justification (demande, capacité…)" required class="grow"></div><button class="btn btn-sm">Créer un groupe</button></form></div>
+</div>
+<div class="grid g3" style="margin-top:1.2rem">
+  <form class="card card-body form" method="post">{{ csrf() }}<input type="hidden" name="action" value="recruitment"><h3>Recrutement</h3><p class="small muted">Actuellement {{ 'ouvert' if c.recruitment_open else 'fermé' }} (piloté par la régulation quotidienne).</p><input type="hidden" name="open" value="{{ '0' if c.recruitment_open else '1' }}"><input name="reason" placeholder="Motif" required><button class="btn btn-sm btn-outline">{{ 'Fermer' if c.recruitment_open else 'Ouvrir' }}</button></form>
+  <form class="card card-body form" method="post">{{ csrf() }}<input type="hidden" name="action" value="direct_offers"><h3>Direct Offers</h3><p class="small muted">{{ 'Activées' if c.direct_offers_enabled else 'Désactivées' }} — à réserver aux communes en demande excédentaire.</p><input type="hidden" name="enabled" value="{{ '0' if c.direct_offers_enabled else '1' }}"><input name="reason" placeholder="Justification" required><button class="btn btn-sm btn-outline">{{ 'Désactiver' if c.direct_offers_enabled else 'Activer' }}</button></form>
+  {% if can_admin %}<form class="card card-body form" method="post">{{ csrf() }}<input type="hidden" name="action" value="update"><h3>Paramètres</h3>
+    <div class="row" style="gap:.3rem"><input name="population_estimate" value="{{ c.population_estimate }}" title="Population"><input name="radius_km" value="{{ c.radius_km }}" title="Rayon km"></div>
+    <div class="row" style="gap:.3rem"><input name="relay_lat" value="{{ c.relay_lat or '' }}" placeholder="Relais lat."><input name="relay_lng" value="{{ c.relay_lng or '' }}" placeholder="Relais lng."></div><input name="relay_address" value="{{ c.relay_address }}" placeholder="Adresse du relais"><button class="btn btn-sm">Enregistrer</button></form>{% endif %}
+</div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Coursiers</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for x in couriers %}<tr><td><a href="{{ url_for('console.courier', courier_id=x.id) }}">{{ x.user.display_name }}</a> <span class="small muted">{{ x.number }}</span></td><td>{{ badge(x.status) }}</td><td>{{ badge(x.verification_status) }}</td></tr>{% else %}<tr><td class="muted">Aucun.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h3>Historique de densité</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for ch in changes %}<tr><td>{{ ch.created_at | dt }}</td><td>{{ ch.previous_limit }} → <strong>{{ ch.new_limit }}</strong> (+{{ ch.percent }} %)</td><td class="small muted">{{ ch.reason }}</td></tr>{% else %}<tr><td class="muted">Aucune modification.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}{{ c.user.display_name }}{% endblock %}
+{% block main %}
+{% call page_head(c.user.display_name, c.number ~ ' · ' ~ c.commune.name ~ (' · ' ~ c.group.name if c.group else ''), url_for('console.couriers_list')) %}{{ badge(c.status) }} {{ badge(c.verification_status) }}{% endcall %}
+<div class="grid g4">
+  {{ stat('Quota', summary.monthly_remaining ~ ' / ' ~ summary.quota, 'fa-ticket', summary.package.name if summary.package else '') }}
+  {{ stat('Compensations', summary.compensation_available, 'fa-hand-holding-heart', summary.compensation_pending ~ ' en réserve') }}
+  {{ stat('Fiabilité', score | pct, 'fa-gauge-high', m.deliveries ~ ' livraisons · ' ~ c.trust_level) }}
+  {{ stat('Direct Offers', summary.direct_offers, 'fa-bolt') }}
+</div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Identité et pièces</h3></div><div class="card-body">
+    <div class="kv"><span>Email</span><strong>{{ c.user.email }}</strong></div><div class="kv"><span>Téléphone</span><strong>{{ c.user.phone }}</strong></div>
+    <div class="kv"><span>Compte</span><strong>{{ badge(c.user.state) }}</strong></div>
+    <div class="kv"><span>Transport</span><strong>{{ c.transport_type }} · {{ c.max_load_kg }} kg</strong></div>
+    <div class="kv"><span>Secteurs</span><strong>{{ c.sectors | map(attribute='sector.name') | join(', ') or '—' }}</strong></div>
+    {% for k, v in DOCS.items() %}<div class="kv"><span>{{ v }}</span><strong>{% if c.documents.get(k) and c.documents[k] != 'demo' %}<a href="{{ c.documents[k] | media }}" target="_blank" rel="noopener">Consulter</a>{% elif c.documents.get(k) %}démo{% else %}—{% endif %}</strong></div>{% endfor %}
+    {% if c.verification_status == 'pending' %}
+    <form class="form" method="post" style="margin-top:1rem">{{ csrf() }}<input type="hidden" name="action" value="verify">
+      {% if missing %}<p class="notice warn small">Pièces manquantes : {{ missing | join(', ') }}</p>{% endif %}
+      <textarea name="note" rows="2" placeholder="Observations (obligatoire en cas de refus)"></textarea>
+      <div class="row" style="gap:.4rem"><button class="btn btn-success" name="decision" value="verified">Valider le profil</button><button class="btn btn-danger" name="decision" value="rejected">Refuser</button></div></form>
+    {% endif %}
+  </div></div>
+  <div class="stack">
+    <form class="card card-body form" method="post">{{ csrf() }}<input type="hidden" name="action" value="sanction"><h3>Sanction graduée</h3>
+      <div class="row" style="gap:.3rem"><select name="type">{% for k, v in TYPES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select><select name="severity">{% for k, v in SEVERITIES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select><input name="days" placeholder="Jours" style="max-width:80px"></div>
+      <textarea name="reason" rows="2" placeholder="Motif (10 caractères min.)" required></textarea><input name="evidence" placeholder="Éléments / références"><button class="btn btn-sm btn-danger" data-confirm="Appliquer cette sanction ?">Appliquer</button></form>
+    <form class="card card-body form" method="post">{{ csrf() }}<input type="hidden" name="action" value="quota"><h3>Ajustement de quota justifié</h3>
+      <div class="row" style="gap:.3rem"><input name="quantity" placeholder="± quantité" required style="max-width:110px"><input name="reason" placeholder="Justification (10 car. min.)" required class="grow"></div><button class="btn btn-sm">Enregistrer le mouvement</button></form>
+    <form class="card card-body form" method="post">{{ csrf() }}<input type="hidden" name="action" value="account"><h3>État du compte</h3>
+      <div class="row" style="gap:.3rem"><select name="state"><option value="active">Actif</option><option value="suspended">Suspendu</option><option value="disabled">Désactivé</option></select><input name="reason" placeholder="Motif" required class="grow"></div><button class="btn btn-sm btn-outline">Appliquer</button></form>
+  </div>
+</div>
+{% if eligibility %}<div class="card" style="margin-top:1.2rem"><div class="card-head"><h3>Éligibilité à l'upgrade</h3>{{ badge('approved' if eligibility[0] else 'pending') }}</div><div class="card-body small">
+  {% if eligibility[2].checks %}{% for k, v in eligibility[2].checks.items() %}<span class="badge {{ 'green' if v.ok else 'red' }}">{{ k }}{% if v.value is not none %} {{ v.value }}{% endif %}{% if v.min is not none %} / {{ v.min }}{% endif %}</span> {% endfor %}{% else %}{{ eligibility[1] | join(', ') }}{% endif %}
+  {% for p in proposals %}<div class="kv"><span>{{ p.created_at | dt }} · {{ p.from_package }} → {{ p.to_package }} {{ badge(p.status) }}</span>{% if p.status in ('proposed', 'accepted') %}<form method="post" class="row" style="gap:.2rem">{{ csrf() }}<input type="hidden" name="action" value="suspend_upgrade"><input type="hidden" name="proposal_id" value="{{ p.id }}"><input name="reason" placeholder="Motif" required><button class="btn btn-sm btn-outline">Suspendre</button></form>{% endif %}</div>{% endfor %}
+</div></div>{% endif %}
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Sanctions</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for s in sanctions %}<tr><td><strong>{{ TYPES[s.sanction_type] }}</strong> {{ badge(s.status) }}<div class="small muted">{{ s.start_at | dt }}{% if s.end_at %} → {{ s.end_at | dt }}{% endif %} · {{ s.reason }}</div>
+      {% if s.status == 'contested' %}<div class="small">Contestation : {{ s.contest_text }}</div><form method="post" class="row" style="gap:.2rem;margin-top:.3rem">{{ csrf() }}<input type="hidden" name="action" value="contest"><input type="hidden" name="sanction_id" value="{{ s.id }}"><input name="decision" placeholder="Décision motivée" required class="grow"><button class="btn btn-sm btn-success" name="overturn" value="1">Annuler</button><button class="btn btn-sm btn-outline" name="overturn" value="0">Maintenir</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td class="muted">Aucune.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h3>Disponibilités</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for a in history %}<tr><td class="small">{{ a.start_at | dt }}</td><td class="small">{{ STATUS.get(a.previous_status, a.previous_status) }} → <strong>{{ STATUS.get(a.new_status, a.new_status) }}</strong></td><td class="small muted">{{ a.reason }}</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Registre de quota</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for q in ledger %}<tr><td class="small">{{ q.created_at | dt }}</td><td>{{ q.movement_type }}</td><td>{{ '%+d' % q.quantity }}</td><td class="small muted">{{ q.reason }}</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h3>Simulations de compensation</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for s in sims %}<tr><td>{{ s.period_start.strftime('%m/%Y') }}</td><td>Q={{ s.contractual_quota }} A={{ s.actual_offers }} I={{ s.missed_unavailable }} S={{ s.missed_suspended }}</td><td><strong>{{ s.calculated_compensation }}</strong> (cas {{ s.case }})</td><td><a class="small" href="{{ url_for('console.compensations_page', rejouer=s.id) }}">Rejouer</a></td></tr>{% else %}<tr><td class="muted">Aucune.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Paiements</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for p in payments %}<tr><td class="mono small">{{ p.reference }}</td><td>{{ p.amount | fcfa }}</td><td>{{ p.method }}</td><td>{{ badge(p.status) }}</td></tr>{% else %}<tr><td class="muted">Aucun.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h3>Dernières courses</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for s in segments %}<tr><td><a href="{{ url_for('console.delivery', delivery_id=s.delivery_id) }}">{{ s.delivery.number }}</a></td><td>{{ badge(s.status) }}</td><td class="small muted">{{ s.completed_at | dt }}</td></tr>{% else %}<tr><td class="muted">Aucune.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% endblock %}

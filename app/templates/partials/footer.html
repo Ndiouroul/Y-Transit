@@ -1,0 +1,15 @@
+<footer class="footer">
+  <div class="container">
+    <div>
+      <a class="brand" href="{{ url_for('public.home') }}" style="color:#fff">
+        <img src="{{ url_for('static', filename='img/logo-y.svg') }}" alt=""><span>Y-Transit</span>
+      </a>
+      <p style="margin-top:1rem;max-width:380px">Infrastructure logistique régulée : coursiers vérifiés, offres individuelles, quotas garantis et livraisons traçables pour les applications partenaires.</p>
+      <p class="small">Un projet de l'écosystème <strong style="color:#fff">Cons</strong>.</p>
+    </div>
+    <div><h4>Coursiers</h4><ul><li>Quotas mensuels garantis</li><li>Compensations par blocs</li><li>Upgrades selon la performance</li></ul></div>
+    <div><h4>Partenaires</h4><ul><li>API REST versionnée</li><li>Webhooks signés</li><li>Suivi en temps réel</li></ul></div>
+    <div><h4>Accès</h4><ul><li><a href="{{ url_for('auth.login') }}">Connexion</a></li><li><a href="{{ url_for('auth.signup') }}">Devenir coursier</a></li><li><a href="{{ url_for('auth.forgot') }}">Mot de passe oublié</a></li></ul></div>
+  </div>
+  <div class="legal">© {{ now.year }} Y-Transit — Cons. Recrutement régulé par la demande réelle de chaque commune.</div>
+</footer>

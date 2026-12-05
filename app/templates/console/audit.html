@@ -1,0 +1,10 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Journal d'audit{% endblock %}
+{% block main %}
+{% call page_head('Journal d\'audit', 'Opérations sensibles : qui, quoi, quand, avant/après, motif. Aucun secret enregistré.') %}{% endcall %}
+<form class="card card-body row" method="get" style="gap:.4rem;margin-bottom:1rem"><input name="action" value="{{ args.get('action', '') }}" placeholder="Action (ex. payment)"><input name="resource" value="{{ args.get('resource', '') }}" placeholder="Identifiant de ressource"><button class="btn btn-sm">Filtrer</button></form>
+<div class="card"><div class="table-wrap"><table class="table"><tbody>
+{% for a in items %}<tr><td class="small">{{ a.created_at | dt }}</td><td class="mono small">{{ a.action }}</td><td class="small">{{ a.actor_type }} {{ a.actor_id or '' }}</td><td class="small">{{ a.resource_type }} {{ a.resource_id }}</td><td class="small muted">{{ a.before | tojson if a.before }} → {{ a.after | tojson if a.after }}{% if a.reason %}<div>{{ a.reason }}</div>{% endif %}</td></tr>{% else %}<tr><td class="muted">Aucune entrée.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

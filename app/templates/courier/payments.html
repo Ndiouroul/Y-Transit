@@ -1,0 +1,12 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Paiements{% endblock %}
+{% block main %}
+{% call page_head('Mes paiements', 'Wave / Orange Money : payez puis indiquez la référence de la transaction. Espèces : auprès de l\'exploitation.') %}{% endcall %}
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Référence</th><th>Objet</th><th>Montant</th><th>Moyen</th><th>État</th><th></th></tr></thead><tbody>
+{% for p in payments %}<tr><td class="mono">{{ p.reference }}<div class="small muted">{{ p.created_at | dt }}</div></td><td>{{ 'Package' if p.purpose == 'subscription' else 'Direct Offers (' ~ p.quantity ~ ')' }}</td><td>{{ p.amount | fcfa }}</td><td>{{ METHODS[p.method] }}</td><td>{{ badge(p.status) }}{% if p.note %}<div class="small muted">{{ p.note }}</div>{% endif %}</td>
+  <td>{% if p.status == 'initiated' and p.method != 'cash' %}<form method="post" class="row" style="gap:.2rem">{{ csrf() }}<input type="hidden" name="payment_id" value="{{ p.id }}"><input name="provider_reference" placeholder="Réf. transaction" required style="max-width:150px"><button class="btn btn-sm">Envoyer</button></form>{% endif %}
+    {% if p.status in ('initiated', 'under_review') %}<form method="post">{{ csrf() }}<input type="hidden" name="action" value="cancel"><input type="hidden" name="payment_id" value="{{ p.id }}"><button class="link-btn small" data-confirm="Annuler ce paiement ?">Annuler</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">Aucun paiement.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

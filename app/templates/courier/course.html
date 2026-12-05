@@ -1,0 +1,44 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Course {{ d.number }}{% endblock %}
+{% block main %}
+{% call page_head('Course ' ~ d.number, 'Segment ' ~ seg.sequence ~ ' / ' ~ (d.segments | length) ~ ' · ' ~ LABELS[d.status], url_for('courier.home')) %}{{ badge(seg.status) }}{% endcall %}
+<div class="grid g2" data-track="{{ url_for('courier.position') }}">
+  <div class="card"><div class="card-head"><h3><i class="fa-solid fa-store"></i> Retrait</h3></div><div class="card-body">
+    <div class="kv"><span>Adresse</span><strong>{{ seg.origin.address }}</strong></div>
+    {% if seg.origin.contact_name %}<div class="kv"><span>Contact</span><strong>{{ seg.origin.contact_name }} · <a href="tel:{{ seg.origin.contact_phone }}">{{ seg.origin.contact_phone }}</a></strong></div>{% endif %}
+    {% if seg.origin.instructions %}<p class="small muted">{{ seg.origin.instructions }}</p>{% endif %}
+  </div></div>
+  <div class="card"><div class="card-head"><h3><i class="fa-solid fa-flag-checkered"></i> {{ 'Destination' if last else 'Point de relais' }}</h3></div><div class="card-body">
+    <div class="kv"><span>Adresse</span><strong>{{ seg.destination.address }}</strong></div>
+    {% if seg.destination.contact_name %}<div class="kv"><span>Contact</span><strong>{{ seg.destination.contact_name }} · <a href="tel:{{ seg.destination.contact_phone }}">{{ seg.destination.contact_phone }}</a></strong></div>{% endif %}
+    {% if seg.destination.instructions %}<p class="small muted">{{ seg.destination.instructions }}</p>{% endif %}
+    <div class="kv"><span>Colis</span><strong>{{ d.parcel.count }} × {{ d.parcel.weight_kg }} kg{% if d.parcel.fragile %} · fragile{% endif %}</strong></div>
+    {% if d.cod_amount > 0 and last %}<div class="kv"><span>À encaisser</span><strong>{{ d.cod_amount | fcfa }}</strong></div>{% endif %}
+  </div></div>
+</div>
+<div class="card" style="margin-top:1.2rem"><div class="card-head"><h3>Étape suivante</h3></div><div class="card-body">
+  {% if seg.status == 'assigned' %}
+    {% if d.status != 'PICKUP_PENDING' and seg.sequence == 1 %}
+    <form method="post" action="{{ url_for('courier.course_step', segment_id=seg.id, step='arrivee-retrait') }}" data-geo>{{ csrf() }}<input type="hidden" name="lat"><input type="hidden" name="lng"><button class="btn"><i class="fa-solid fa-location-dot"></i> Je suis au point de retrait</button></form>
+    {% endif %}
+    <form class="form" method="post" action="{{ url_for('courier.course_step', segment_id=seg.id, step='prise-en-charge') }}" data-geo style="margin-top:.8rem">{{ csrf() }}<input type="hidden" name="lat"><input type="hidden" name="lng">
+      <div class="field"><label>{{ 'Code remis par l\'expéditeur' if seg.sequence == 1 else 'Code de passation remis par le coursier précédent' }}</label><input name="code" inputmode="numeric" autocomplete="one-time-code" required></div>
+      <button class="btn btn-success"><i class="fa-solid fa-box"></i> Confirmer la prise en charge</button></form>
+  {% elif seg.status == 'in_transit' and d.status not in ('DELIVERY_PENDING',) %}
+    <form method="post" action="{{ url_for('courier.course_step', segment_id=seg.id, step='arrivee') }}" data-geo>{{ csrf() }}<input type="hidden" name="lat"><input type="hidden" name="lng"><button class="btn"><i class="fa-solid fa-location-dot"></i> {{ 'Je suis à destination' if last else 'J\'ai déposé le colis au relais' }}</button></form>
+  {% elif seg.status == 'in_transit' and d.status == 'DELIVERY_PENDING' %}
+    <form class="form" method="post" action="{{ url_for('courier.course_step', segment_id=seg.id, step='livrer') }}" data-geo>{{ csrf() }}<input type="hidden" name="lat"><input type="hidden" name="lng">
+      <div class="field"><label>Code communiqué par le destinataire</label><input name="code" inputmode="numeric" autocomplete="one-time-code" required></div>
+      <div class="field"><label>Nom de la personne qui réceptionne</label><input name="recipient" maxlength="80"></div>
+      {% if d.cod_amount > 0 %}<div class="field"><label>Montant encaissé (FCFA)</label><input name="cod_collected" inputmode="decimal" value="{{ '%.0f' % d.cod_amount }}" required></div>{% endif %}
+      <button class="btn btn-success btn-lg"><i class="fa-solid fa-flag-checkered"></i> Confirmer la livraison</button></form>
+  {% elif seg.status == 'handover_pending' %}
+    <div class="notice">Colis au relais. Remettez ce code au coursier suivant : <strong class="mono" style="font-size:1.4rem">{{ relay_code }}</strong>. Le segment se termine quand il confirme la passation.</div>
+  {% else %}<p class="muted">Aucune action attendue.</p>{% endif %}
+  {% if seg.status in ('assigned', 'in_transit') %}
+  <details style="margin-top:1.2rem"><summary class="small muted" style="cursor:pointer">Signaler un échec (destinataire absent, adresse introuvable…)</summary>
+    <form method="post" action="{{ url_for('courier.course_step', segment_id=seg.id, step='echec') }}" class="row" style="gap:.3rem;margin-top:.5rem">{{ csrf() }}<input name="reason" required minlength="5" placeholder="Motif" class="grow"><button class="btn btn-danger btn-sm" data-confirm="Confirmer l'échec de la livraison ?">Signaler</button></form></details>
+  {% endif %}
+</div></div>
+{% endblock %}

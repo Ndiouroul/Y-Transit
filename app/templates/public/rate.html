@@ -1,0 +1,20 @@
+{% extends "auth/_layout.html" %}
+{% block title %}Évaluer une livraison{% endblock %}
+{% block side_title %}Votre avis améliore la qualité du réseau.{% endblock %}
+{% block card %}
+{% if done %}
+<div style="font-size:2.6rem;color:var(--blue-600)"><i class="fa-solid fa-heart"></i></div>
+<h1>Merci !</h1>
+<p class="muted">L'évaluation de la livraison {{ delivery.number }} est enregistrée (ou ce lien a déjà été utilisé).</p>
+{% else %}
+<h1>Comment s'est passée la livraison ?</h1>
+<p class="muted">Livraison {{ delivery.number }} — une seule évaluation possible.</p>
+<form class="form" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="field"><label>Note</label>
+    <div class="row" style="gap:.6rem">{% for i in range(1, 6) %}<label class="choice"><input type="radio" name="score" value="{{ i }}" required {{ 'checked' if i == 5 }}> {{ i }} <i class="fa-solid fa-star c-sun"></i></label>{% endfor %}</div></div>
+  <div class="field"><label for="comment">Commentaire (facultatif)</label><textarea id="comment" name="comment" rows="3" maxlength="500"></textarea></div>
+  <button class="btn btn-lg btn-block" type="submit">Envoyer</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Compensations{% endblock %}
+{% block main %}
+{% call page_head('Compensations contrefactuelles', 'compensation = min(plafond, max(0, Q − A − I − S − E)) — simulations versionnées et rejouables.') %}{% endcall %}
+{% if replay %}<div class="notice {{ '' if replay.identical else 'warn' }}" style="margin-bottom:1rem">Rejeu : résultat stocké {{ replay.stored }}, recalculé {{ replay.replayed }} — {{ 'identique' if replay.identical else 'DIFFÉRENT' }}.</div>{% endif %}
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Coursier</th><th>Cycle</th><th>Q</th><th>A</th><th>I</th><th>S</th><th>E</th><th>Déficit</th><th>Plafond</th><th>Compensation</th><th>Cas</th><th></th></tr></thead><tbody>
+{% for s in sims %}<tr><td><a href="{{ url_for('console.courier', courier_id=s.courier_id) }}">{{ s.courier_id }}</a></td><td>{{ s.period_start.strftime('%m/%Y') }}</td><td>{{ s.contractual_quota }}</td><td>{{ s.actual_offers }}</td><td>{{ s.missed_unavailable }}</td><td>{{ s.missed_suspended }}</td><td>{{ s.missed_ineligible }}</td><td>{{ s.demand_shortfall }}</td><td>{{ s.compensation_cap }}</td><td><strong>{{ s.calculated_compensation }}</strong></td><td title="{{ CASES[s.case] }}">{{ s.case }}</td><td><a class="small" href="{{ url_for('console.compensations_page', rejouer=s.id) }}">Rejouer</a></td></tr>
+{% else %}<tr><td colspan="12" class="muted">Aucune simulation (calcul quotidien en fin de cycle).</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

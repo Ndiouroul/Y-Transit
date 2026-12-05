@@ -1,0 +1,34 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Quotas & compensations{% endblock %}
+{% block main %}
+{% call page_head('Quotas, compensations et Direct Offers', 'Trois registres distincts ; une offre présentée consomme une seule unité d\'une seule source.') %}{% endcall %}
+<div class="grid g4">
+  {{ stat('Package', summary.package.name if summary.package else '—', 'fa-box-open', ('jusqu\'au ' ~ (summary.subscription.period_end.strftime('%d/%m/%Y'))) if summary.subscription else '') }}
+  {{ stat('Quota mensuel restant', summary.monthly_remaining ~ ' / ' ~ summary.quota, 'fa-ticket') }}
+  {{ stat('Compensations', summary.compensation_available, 'fa-hand-holding-heart', summary.compensation_pending ~ ' à libérer par blocs') }}
+  {{ stat('Direct Offers', summary.direct_offers, 'fa-bolt', 'sans expiration') }}
+</div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Bilans des cycles (simulation contrefactuelle)</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Cycle</th><th>Quota</th><th>Reçues</th><th>Manquées (indispo.)</th><th>Compensation</th></tr></thead><tbody>
+    {% for s in simulations %}<tr><td>{{ s.period_start.strftime('%m/%Y') }}</td><td>{{ s.contractual_quota }}</td><td>{{ s.actual_offers }}</td><td>{{ s.missed_unavailable }}</td><td><strong>{{ s.calculated_compensation }}</strong><div class="small muted">{{ CASES[s.case] }}</div></td></tr>
+    {% else %}<tr><td colspan="5" class="muted">Aucun cycle payant évalué.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h3>Droits à compensation</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for r in rights %}<tr><td>{{ r.created_at | dt('%d/%m/%Y') }}</td><td>{{ r.potential_amount }} offre(s)</td><td>{{ badge(r.status) }}</td><td class="small muted">expire le {{ r.expires_at | dt('%d/%m/%Y') }}</td></tr>
+    {% else %}<tr><td class="muted">Aucun droit.</td></tr>{% endfor %}</tbody></table></div>
+    <div class="card-foot small muted">Les compensations sont libérées par blocs lorsque votre quota mensuel est épuisé.</div></div>
+</div>
+<div class="card" style="margin-top:1.2rem"><div class="card-head"><h3><i class="fa-solid fa-bolt"></i> Direct Offers</h3></div><div class="card-body">
+  {% if do_reasons %}<ul class="small muted">{% for r in do_reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+  {% else %}<form method="post" action="{{ url_for('courier.buy_direct_offers') }}" class="row" style="gap:.4rem">{{ csrf() }}
+    <select name="product" required>{% for p in do_products %}<option value="{{ p.code }}">{{ p.name }} — {{ p.quantity }} crédits · {{ p.price | fcfa }}</option>{% endfor %}</select>
+    <select name="method"><option value="wave">Wave</option><option value="orange_money">Orange Money</option></select><button class="btn">Acheter</button></form>{% endif %}
+  {% if do_history %}<div class="table-wrap" style="margin-top:1rem"><table class="table"><tbody>{% for t in do_history %}<tr><td>{{ t.created_at | dt }}</td><td>{{ t.transaction_type }}</td><td>{{ '%+d' % t.quantity }}</td><td>{{ t.amount | fcfa }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+</div></div>
+<div class="card" style="margin-top:1.2rem"><div class="card-head"><h3>Registre du quota mensuel</h3></div><div class="table-wrap"><table class="table"><tbody>
+  {% for m in ledger %}<tr><td>{{ m.created_at | dt }}</td><td>{{ m.movement_type }}</td><td><strong>{{ '%+d' % m.quantity }}</strong></td><td class="small muted">{{ m.reason }}</td></tr>{% else %}<tr><td class="muted">Aucun mouvement.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% if comp_moves %}<div class="card" style="margin-top:1.2rem"><div class="card-head"><h3>Registre des compensations</h3></div><div class="table-wrap"><table class="table"><tbody>
+  {% for m in comp_moves %}<tr><td>{{ m.created_at | dt }}</td><td>{{ m.movement_type }}</td><td><strong>{{ '%+d' % m.quantity }}</strong></td><td class="small muted">{{ m.reason }}</td></tr>{% endfor %}
+</tbody></table></div></div>{% endif %}
+{% endblock %}

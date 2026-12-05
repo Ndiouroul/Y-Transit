@@ -1,0 +1,25 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block main %}
+{% call page_head(p.name, p.client_id, url_for('console.partners_list')) %}{{ badge(p.status) }}{% endcall %}
+{% if secret %}<div class="notice" style="margin-bottom:1rem"><strong>Clé API (affichée une seule fois) :</strong> <code class="mono">{{ secret }}</code><div class="small">Transmettez-la par un canal sûr. À utiliser dans l'en-tête « Authorization: Bearer &lt;clé&gt; ».</div></div>{% endif %}
+<div class="grid g2">
+  {% if can_admin %}<form class="card card-body form" method="post">{{ csrf() }}<input type="hidden" name="action" value="update"><h3>Paramètres</h3>
+    <div class="row" style="gap:.3rem"><select name="status">{% for s in ('active', 'suspended', 'revoked') %}<option value="{{ s }}" {{ 'selected' if p.status == s }}>{{ s }}</option>{% endfor %}</select><input name="rate_limit_per_min" value="{{ p.rate_limit_per_min }}" style="max-width:100px"><input type="email" name="contact_email" value="{{ p.contact_email }}" placeholder="Email technique"></div>
+    <div class="row" style="gap:.6rem;flex-wrap:wrap">{% for k, v in PERMS.items() %}<label class="check"><input type="checkbox" name="permissions" value="{{ k }}" {{ 'checked' if k in p.permissions }}> {{ v }}</label>{% endfor %}</div>
+    <input name="reason" placeholder="Motif"><div class="row" style="gap:.3rem"><button class="btn btn-sm">Enregistrer</button></div></form>{% endif %}
+  <div class="stack">
+    {% if can_admin %}<form class="card card-body" method="post">{{ csrf() }}<input type="hidden" name="action" value="rotate"><h3>Clé API</h3><p class="small muted">Terminaison actuelle : …{{ p.secret_hint }}. La rotation invalide immédiatement l'ancienne clé.</p><button class="btn btn-sm btn-outline" data-confirm="Générer une nouvelle clé ? L'ancienne cessera de fonctionner.">Régénérer</button></form>{% endif %}
+    {% if can_finance %}<form class="card card-body form" method="post">{{ csrf() }}<input type="hidden" name="action" value="payment"><h3>Règlement reçu</h3><div class="row" style="gap:.3rem"><input name="amount" placeholder="Montant" required><select name="method"><option value="bank">Banque</option><option value="wave">Wave</option><option value="orange_money">Orange Money</option><option value="cash">Espèces</option></select><input name="reference" placeholder="Référence" required></div><button class="btn btn-sm">Enregistrer</button></form>{% endif %}
+    <div class="card"><div class="card-head"><h3>Webhooks</h3></div><div class="table-wrap"><table class="table"><tbody>{% for h in hooks %}<tr><td class="small">{{ h.url }}</td><td class="small muted">{{ h.events | join(', ') or 'tous' }}</td></tr>{% else %}<tr><td class="muted">Aucun webhook.</td></tr>{% endfor %}</tbody></table></div></div>
+  </div>
+</div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Livraisons récentes</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for d in deliveries_ %}<tr><td><a href="{{ url_for('console.delivery', delivery_id=d.id) }}">{{ d.number }}</a></td><td>{{ badge(d.status) }}</td><td>{{ d.fee | fcfa }}</td></tr>{% else %}<tr><td class="muted">Aucune.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h3>Envois de webhooks</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for w in wds %}<tr><td class="small">{{ w.created_at | dt }}</td><td>{{ w.event_type }}</td><td>{{ badge(w.status) }} <span class="small muted">{{ w.attempts }} essai(s) {{ w.last_status_code or '' }} {{ w.last_error }}</span></td>
+      <td>{% if w.status == 'failed' %}<form method="post">{{ csrf() }}<input type="hidden" name="action" value="retry"><input type="hidden" name="wd_id" value="{{ w.id }}"><button class="btn btn-sm btn-outline">Relancer</button></form>{% endif %}</td></tr>{% else %}<tr><td class="muted">Aucun envoi.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% endblock %}

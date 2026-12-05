@@ -1,0 +1,27 @@
+{% extends "auth/_layout.html" %}
+{% block title %}Devenir coursier{% endblock %}
+{% block side_title %}Rejoignez un réseau qui garantit vos offres.{% endblock %}
+{% block card %}
+<h1>Devenir coursier</h1>
+{% if invitation %}
+<p class="muted">Vous avez été recommandé par un coursier du réseau. Confirmez votre identité pour recevoir votre lien de validation.</p>
+{% else %}
+<p class="muted">Le recrutement dépend de la demande réelle de chaque commune : seules les communes ouvertes sont proposées.</p>
+{% endif %}
+{% if communes or invitation %}
+<form class="form" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="invitation" value="{{ invitation }}">
+  <div class="grid g2"><div class="field"><label for="first_name">Prénom</label><input id="first_name" name="first_name" required autocomplete="given-name"></div>
+  <div class="field"><label for="last_name">Nom</label><input id="last_name" name="last_name" required autocomplete="family-name"></div></div>
+  <div class="field"><label for="email">Email</label><input id="email" type="email" name="email" value="{{ email }}" required autocomplete="email"></div>
+  {% if not invitation %}
+  <div class="field"><label for="commune_id">Commune d'activité</label><select id="commune_id" name="commune_id" required><option value="">—</option>{% for c in communes %}<option value="{{ c.id }}">{{ c.name }} ({{ c.department.name }})</option>{% endfor %}</select></div>
+  {% endif %}
+  <button class="btn btn-lg btn-block" type="submit">Recevoir mon lien de validation</button>
+</form>
+{% else %}
+<div class="notice">Aucune commune n'ouvre de recrutement pour le moment. Un coursier du réseau peut vous recommander.</div>
+{% endif %}
+<p class="center muted small" style="margin-top:1.4rem">Déjà inscrit ? <a href="{{ url_for('auth.login') }}">Connexion</a></p>
+{% endblock %}

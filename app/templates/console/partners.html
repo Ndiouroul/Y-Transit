@@ -1,0 +1,13 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Partenaires{% endblock %}
+{% block main %}
+{% call page_head('Applications partenaires', 'Identifiant public + secret affiché une seule fois ; seul un HMAC du secret est conservé.') %}{% endcall %}
+{% if can_admin %}<form class="card card-body form" method="post" style="margin-bottom:1rem">{{ csrf() }}<h3>Nouveau partenaire</h3>
+  <div class="row" style="gap:.3rem"><input name="name" placeholder="Nom" required><input type="email" name="contact_email" placeholder="Email technique"><input name="rate_limit" value="120" style="max-width:100px" title="Requêtes / minute"></div>
+  <div class="row" style="gap:.6rem;flex-wrap:wrap">{% for k, v in PERMS.items() %}<label class="check"><input type="checkbox" name="permissions" value="{{ k }}" checked> {{ v }}</label>{% endfor %}</div>
+  <button class="btn btn-sm">Créer</button></form>{% endif %}
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Partenaire</th><th>Client ID</th><th>État</th><th>Débit</th></tr></thead><tbody>
+{% for p in items %}<tr><td><a href="{{ url_for('console.partner', partner_id=p.id) }}">{{ p.name }}</a></td><td class="mono small">{{ p.client_id }}</td><td>{{ badge(p.status) }}</td><td>{{ p.rate_limit_per_min }}/min</td></tr>{% else %}<tr><td class="muted">Aucun partenaire.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

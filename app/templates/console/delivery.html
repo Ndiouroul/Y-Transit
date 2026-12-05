@@ -1,0 +1,41 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}{{ d.number }}{% endblock %}
+{% block main %}
+{% call page_head(d.number, d.partner.name ~ ' · réf. ' ~ d.external_reference ~ ' · ' ~ TYPES.get(d.delivery_type), url_for('console.deliveries_list')) %}{{ badge(d.status) }}{% endcall %}
+<div class="grid g4">
+  {{ stat('Distance', d.distance_km ~ ' km', 'fa-route', 'estimée ' ~ d.estimated_duration_min ~ ' min') }}
+  {{ stat('Durée réelle', (d.actual_duration_min ~ ' min') if d.actual_duration_min is not none else '—', 'fa-stopwatch') }}
+  {{ stat('Frais partenaire', d.fee | fcfa, 'fa-file-invoice') }}
+  {{ stat('Paiement à la livraison', d.cod_amount | fcfa, 'fa-money-bill', ('remis ' if d.metadata_.get('_cod_remitted') else '') ~ ('· reversé' if d.metadata_.get('_cod_reversed') else '')) }}
+</div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Itinéraire</h3></div><div class="card-body">
+    <div class="kv"><span>Retrait</span><strong>{{ d.pickup.address }}</strong></div><div class="kv"><span>Destination</span><strong>{{ d.dropoff.address }}</strong></div>
+    {% for s in d.segments %}<div class="kv"><span>Segment {{ s.sequence }} · {{ s.distance_km }} km</span><strong>{{ badge(s.status) }} {% if s.courier %}<a href="{{ url_for('console.courier', courier_id=s.courier_id) }}">{{ s.courier.user.display_name }}</a>{% endif %}</strong></div>{% endfor %}
+    {% if d.queue_reason %}<p class="notice small">{{ d.queue_reason }} — {{ d.dispatch_attempts }} tentative(s)</p>{% endif %}
+    {% if d.cancel_reason or d.failure_reason %}<p class="notice warn small">{{ d.cancel_reason or d.failure_reason }}</p>{% endif %}
+  </div></div>
+  <div class="card"><div class="card-head"><h3>Actions</h3></div><div class="card-body stack">
+    {% if d.status in ('PENDING_DISPATCH', 'OFFERING') %}<form method="post" class="row" style="gap:.3rem">{{ csrf() }}<input type="hidden" name="action" value="requeue"><input name="reason" placeholder="Motif" required class="grow"><button class="btn btn-sm">Relancer la distribution</button></form>{% endif %}
+    {% if d.status not in ('DELIVERED', 'FAILED', 'CANCELLED') %}<form method="post" class="row" style="gap:.3rem">{{ csrf() }}<input type="hidden" name="action" value="cancel"><input name="reason" placeholder="Motif d'annulation" required class="grow"><button class="btn btn-sm btn-danger" data-confirm="Annuler la livraison ?">Annuler</button></form>{% endif %}
+    <form method="post" class="row" style="gap:.3rem">{{ csrf() }}<input type="hidden" name="action" value="dispute"><input name="reason" placeholder="Objet du litige" required class="grow"><button class="btn btn-sm btn-outline">Ouvrir un litige</button></form>
+    {% if d.status == 'DELIVERED' and d.cod_amount > 0 %}
+      {% if not d.metadata_.get('_cod_remitted') %}<form method="post" class="row" style="gap:.3rem">{{ csrf() }}<input type="hidden" name="action" value="cod_remit"><select name="method"><option value="cash">Espèces</option><option value="wave">Wave</option><option value="orange_money">Orange Money</option></select><button class="btn btn-sm">Fonds remis par le coursier</button></form>
+      {% elif not d.metadata_.get('_cod_reversed') %}<form method="post" class="row" style="gap:.3rem">{{ csrf() }}<input type="hidden" name="action" value="cod_reverse"><select name="method"><option value="wave">Wave</option><option value="orange_money">Orange Money</option><option value="bank">Banque</option></select><button class="btn btn-sm">Reversé au partenaire</button></form>{% endif %}
+    {% endif %}
+  </div></div>
+</div>
+<div class="card" style="margin-top:1.2rem"><div class="card-head"><h3>Décisions de distribution (explicables)</h3></div><div class="table-wrap"><table class="table"><tbody>
+  {% for dec in decisions %}<tr><td class="small">{{ dec.created_at | dt }}</td><td>{{ dec.reason }}<details><summary class="small muted" style="cursor:pointer">{{ dec.inputs.candidates | length }} candidat(s), {{ dec.inputs.rejected | length }} écarté(s) — détails</summary>
+    <table class="table small"><tbody>{% for cnd in dec.inputs.candidates %}<tr><td class="mono">{{ cnd.courier_id }}</td><td>score {{ cnd.score }}</td><td>{{ cnd.distance_km }} km</td><td>équité {{ cnd.fairness }} ({{ cnd.received }}/{{ cnd.contractual }})</td><td>fiabilité {{ cnd.reliability }}</td><td>capacité {{ cnd.capacity }}</td></tr>{% endfor %}
+    {% for r in dec.inputs.rejected %}<tr class="muted"><td class="mono">{{ r.courier_id }}</td><td colspan="5">écarté : {{ r.reason }}</td></tr>{% endfor %}</tbody></table>
+    <div class="small muted">Règles : {{ dec.rules_applied | join(' ; ') }} · moteur {{ dec.engine_version }} · règles v{{ dec.rules_version }}</div></details></td></tr>
+  {% else %}<tr><td class="muted">Aucune décision.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Offres</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for o in offers %}<tr><td><a href="{{ url_for('console.courier', courier_id=o.courier_id) }}">{{ o.courier.user.display_name }}</a><div class="small muted">{{ o.created_at | dt }}{% if o.presented_at %} · présentée {{ o.presented_at | dt('%H:%M:%S') }}{% endif %}</div></td><td>{{ badge(o.status) }}{% if o.expiry_cause %}<div class="small muted">{{ o.expiry_cause }}</div>{% endif %}{% if o.rejection_reason %}<div class="small muted">{{ o.rejection_reason }}</div>{% endif %}</td><td class="small">{{ SOURCES.get(o.quota_source, '—') }}</td></tr>{% else %}<tr><td class="muted">Aucune.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h3>Historique</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for e in events %}<tr><td class="small">{{ e.created_at | dt('%d/%m %H:%M:%S') }}</td><td>{{ LABELS.get(e.new_status, e.new_status) }}</td><td class="small muted">{{ e.actor_type }} · {{ e.reason }}</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% endblock %}

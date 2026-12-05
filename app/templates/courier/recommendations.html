@@ -1,0 +1,23 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Recommandations{% endblock %}
+{% block main %}
+{% call page_head('Recommander un coursier', 'Réservé aux coursiers fiables. Si votre recommandation conduit à créer un groupe, vous en devenez le responsable.') %}{% endcall %}
+<div class="grid g2">
+<div class="card"><div class="card-head"><h3>Nouvelle recommandation</h3></div><div class="card-body">
+  {% if reasons and reasons_exc %}<ul class="small muted">{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+  {% else %}
+  {% if reasons %}<div class="notice small" style="margin-bottom:.8rem">Recommandation standard impossible ({{ reasons | join(' ') }}) : une recommandation exceptionnelle justifiée reste possible.</div>{% endif %}
+  <form class="form" method="post">{{ csrf() }}
+    <div class="field"><label>Nom complet</label><input name="candidate_name" required></div>
+    <div class="grid g2"><div class="field"><label>Email</label><input type="email" name="candidate_email" required></div><div class="field"><label>Téléphone</label><input name="candidate_phone" required></div></div>
+    <div class="field"><label>Moyen de transport</label><select name="transport_type">{% for k, v in transports.items() %}<option value="{{ k }}" {{ 'selected' if k == 'moto' }}>{{ v }}</option>{% endfor %}</select></div>
+    {% if reasons %}<input type="hidden" name="exceptional" value="1">{% else %}<label class="check"><input type="checkbox" name="exceptional" value="1"> Recommandation exceptionnelle</label>{% endif %}
+    <div class="field"><label>Justification {{ '(obligatoire)' if reasons }}</label><textarea name="justification" rows="2"></textarea></div>
+    <button class="btn">Envoyer l'invitation</button></form>
+  {% endif %}
+</div></div>
+<div class="card"><div class="card-head"><h3>Mes recommandations</h3></div><div class="table-wrap"><table class="table"><tbody>
+{% for r in recs %}<tr><td><strong>{{ r.candidate_name }}</strong><div class="small muted">{{ r.created_at | dt }}{{ ' · exceptionnelle' if r.exceptional }}</div></td><td>{{ badge(r.status) }}</td></tr>{% else %}<tr><td class="muted">Aucune.</td></tr>{% endfor %}
+</tbody></table></div></div></div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Mon groupe{% endblock %}
+{% block main %}
+{% if not group %}{{ empty('fa-people-group', 'Vous n\'êtes rattaché à aucun groupe pour le moment.') }}{% else %}
+{% call page_head(group.name, courier.commune.name ~ ' · santé : ' ~ (group.health_label or '—')) %}{% if is_leader %}<span class="badge green">Vous êtes responsable</span>{% endif %}{% endcall %}
+<div class="grid g2">
+<div class="card"><div class="card-head"><h3>Membres</h3></div><div class="table-wrap"><table class="table"><tbody>
+{% for m in members %}<tr><td>{{ m.name }}{% if m.is_leader %} <span class="badge">Responsable</span>{% endif %}<div class="small muted">{{ m.number }} · {{ m.transport }}</div></td><td>{{ badge(m.status) }}</td></tr>{% endfor %}
+</tbody></table></div><div class="card-foot small muted">Le responsable est un interlocuteur opérationnel : il n'a aucune priorité sur les offres ni pouvoir sur les quotas.</div></div>
+<div class="card"><div class="card-head"><h3>Signaler une difficulté</h3></div><div class="card-body">
+  {% if leader and not is_leader %}<p class="small muted">Responsable : {{ leader.user.first_name }} ({{ leader.number }})</p>{% endif %}
+  <form class="form" method="post">{{ csrf() }}<div class="field"><label>Type</label><select name="kind"><option value="operational">Opérationnel</option><option value="security">Sécurité</option><option value="communication">Communication</option><option value="business">Métier</option></select></div>
+    <div class="field"><label>Description</label><textarea name="description" rows="4" minlength="10" required></textarea></div><button class="btn">Transmettre à l'exploitation</button></form>
+  {% if group.health_details %}<div class="small muted" style="margin-top:1rem">Ratio commercial : {{ group.health_details.paid }} package(s) payant(s) / {{ group.health_details.active }} actif(s) — minimum {{ group.health_details.ratio_needed }}{{ ' (période de grâce)' if group.health_details.grace }}</div>{% endif %}
+</div></div></div>
+{% endif %}
+{% endblock %}

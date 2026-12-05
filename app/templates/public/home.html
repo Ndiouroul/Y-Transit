@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Réseau de coursiers régulé{% endblock %}
+{% block body_class %}landing{% endblock %}
+{% block content %}
+
+<section class="lp-hero">
+  <div class="lp-aurora" aria-hidden="true">
+    <span class="lp-blob b1"></span><span class="lp-blob b2"></span><span class="lp-blob b3"></span><span class="lp-blob b4"></span>
+  </div>
+  <div class="lp-sprinkles" aria-hidden="true">
+    <i class="fa-solid fa-motorcycle s1"></i><i class="fa-solid fa-box s2"></i><i class="fa-solid fa-location-dot s3"></i>
+    <i class="fa-solid fa-route s4"></i><i class="fa-solid fa-bicycle s5"></i><i class="fa-solid fa-van-shuttle s6"></i>
+  </div>
+
+  <div class="container lp-hero-grid">
+    <div class="lp-hero-copy">
+      <span class="lp-pill lp-in" style="--d:0"><span class="lp-pulse"></span> Infrastructure logistique de l'écosystème Cons</span>
+      <h1 class="lp-in" style="--d:1">Des livraisons
+        <span class="lp-rotator" data-rotator>
+          <span class="lp-word is-on">équitables</span>
+          <span class="lp-word" aria-hidden="true">régulées</span>
+          <span class="lp-word" aria-hidden="true">traçables</span>
+        </span>
+        pour chaque commune.</h1>
+      <p class="lead lp-in" style="--d:2">Y-Transit reçoit les demandes des applications partenaires, choisit le bon coursier selon la distance,
+        l'équité et la fiabilité, et suit chaque colis jusqu'à sa remise. Les coursiers disposent de quotas garantis,
+        de compensations transparentes et d'un recrutement adapté à la demande réelle.</p>
+      <div class="row lp-cta lp-in" style="--d:3">
+        <a class="btn btn-lg lp-btn-sun" href="{{ url_for('auth.signup') }}"><i class="fa-solid fa-motorcycle"></i> Devenir coursier</a>
+        <a class="btn btn-lg btn-light" href="#partenaires"><i class="fa-solid fa-plug"></i> Intégrer l'API</a>
+      </div>
+      <ul class="lp-trust lp-in" style="--d:4">
+        <li><i class="fa-solid fa-user-check c-green"></i> Coursiers vérifiés</li>
+        <li><i class="fa-solid fa-scale-balanced c-sky"></i> Offres individuelles et équitables</li>
+        <li><i class="fa-solid fa-signature c-sun"></i> Webhooks signés</li>
+      </ul>
+    </div>
+
+    <div class="lp-hero-visual lp-in" style="--d:2" aria-hidden="true" data-parallax>
+      <div class="lp-mock">
+        <div class="lp-mock-head">
+          <div><span class="lp-mock-label">Livraison</span><strong>YT-2026-000214</strong></div>
+          <span class="badge green"><i class="fa-solid fa-route"></i> En route</span>
+        </div>
+        <ul class="lp-mock-lines">
+          <li><span class="lp-ico t-orange"><i class="fa-solid fa-store"></i></span><div><strong>Retrait</strong><small>Dakar-Plateau · Centre</small></div><b>10:42</b></li>
+          <li><span class="lp-ico t-violet"><i class="fa-solid fa-motorcycle"></i></span><div><strong>Coursier affecté</strong><small>Fiabilité 94 % · 1,2 km</small></div><b>10:44</b></li>
+          <li><span class="lp-ico t-green"><i class="fa-solid fa-house"></i></span><div><strong>Destination</strong><small>Médina · Résidentiel</small></div><b>~ 11:05</b></li>
+        </ul>
+        <div class="lp-mock-total"><span>Distance estimée</span><strong>4,3 km · 21 min</strong></div>
+        <ol class="lp-mock-steps">
+          <li><i class="fa-solid fa-circle-check"></i> Validée</li>
+          <li><i class="fa-solid fa-circle-check"></i> Offre acceptée</li>
+          <li><i class="fa-solid fa-circle-check"></i> Colis pris en charge</li>
+          <li class="last"><i class="fa-solid fa-flag-checkered"></i> Remise avec code</li>
+        </ol>
+      </div>
+      <div class="lp-float lp-float-a"><i class="fa-solid fa-bell"></i><div><small>Nouvelle offre</small><strong>Répondre en 90 s</strong></div></div>
+      <div class="lp-float lp-float-b"><i class="fa-solid fa-ticket"></i><div><small>Quota du mois</small><strong>47 / 60 offres</strong></div></div>
+      <div class="lp-float lp-float-c"><i class="fa-solid fa-hand-holding-heart"></i><div><small>Compensation</small><strong>+5 offres libérées</strong></div></div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="lp-stats lp-in" style="--d:5">
+      <div class="c-sun"><i class="fa-solid fa-map-location-dot"></i><strong data-count="{{ stats.communes }}">{{ stats.communes }}</strong><span>commune{{ 's' if stats.communes != 1 }} couverte{{ 's' if stats.communes != 1 }}</span></div>
+      <div class="c-pink"><i class="fa-solid fa-motorcycle"></i><strong data-count="{{ stats.couriers }}">{{ stats.couriers }}</strong><span>coursier{{ 's' if stats.couriers != 1 }} vérifié{{ 's' if stats.couriers != 1 }}</span></div>
+      <div class="c-green"><i class="fa-solid fa-box-open"></i><strong data-count="{{ stats.delivered }}">{{ stats.delivered }}</strong><span>livraison{{ 's' if stats.delivered != 1 }} effectuée{{ 's' if stats.delivered != 1 }}</span></div>
+      <div class="c-sky"><i class="fa-solid fa-plug"></i><strong data-count="{{ stats.partners }}">{{ stats.partners }}</strong><span>application{{ 's' if stats.partners != 1 }} partenaire{{ 's' if stats.partners != 1 }}</span></div>
+    </div>
+  </div>
+  <svg class="lp-wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0,40 C240,90 480,0 720,30 C960,60 1200,10 1440,45 L1440,90 L0,90 Z"/></svg>
+</section>
+
+<div class="lp-marquee" aria-hidden="true">
+  <div class="lp-marquee-track">
+    {% for _ in range(2) %}
+    <span><i class="fa-solid fa-motorcycle"></i> Moto</span><span><i class="fa-solid fa-bicycle"></i> Vélo</span>
+    <span><i class="fa-solid fa-car"></i> Voiture</span><span><i class="fa-solid fa-van-shuttle"></i> Camionnette</span>
+    <span><i class="fa-solid fa-person-walking"></i> À pied</span><span><i class="fa-solid fa-mobile-screen"></i> Wave</span>
+    <span><i class="fa-solid fa-sim-card"></i> Orange Money</span><span><i class="fa-solid fa-route"></i> Relais inter-communes</span>
+    <span><i class="fa-solid fa-key"></i> Code de remise</span><span><i class="fa-solid fa-satellite-dish"></i> Suivi en temps réel</span>
+    {% endfor %}
+  </div>
+</div>
+
+<section class="lp-section" id="fonctionnement">
+  <div class="container">
+    <div class="lp-head" data-reveal>
+      <span class="eyebrow lp-eyebrow">Comment ça marche</span>
+      <h2>De la demande à la <span class="lp-grad">remise du colis</span></h2>
+      <p class="muted">Un moteur explicable : chaque choix de coursier est enregistré avec ses critères.</p>
+    </div>
+    <ol class="lp-steps">
+      <li class="t-orange" data-reveal style="--d:0"><span class="lp-num">1</span><i class="fa-solid fa-plug"></i><h3>Demande partenaire</h3><p>L'application partenaire crée la livraison par API ; adresses et commune sont validées.</p></li>
+      <li class="t-pink" data-reveal style="--d:1"><span class="lp-num">2</span><i class="fa-solid fa-scale-balanced"></i><h3>Offre individuelle</h3><p>Un seul coursier à la fois reçoit l'offre : distance, équité, fiabilité et capacité.</p></li>
+      <li class="t-violet" data-reveal style="--d:2"><span class="lp-num">3</span><i class="fa-solid fa-box"></i><h3>Prise en charge</h3><p>Le coursier confirme le retrait avec le code de l'expéditeur ; relais au besoin.</p></li>
+      <li class="t-green" data-reveal style="--d:3"><span class="lp-num">4</span><i class="fa-solid fa-flag-checkered"></i><h3>Remise vérifiée</h3><p>Code du destinataire, webhook signé au partenaire, évaluation en un clic.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="lp-section lp-tint" id="packages">
+  <div class="container">
+    <div class="lp-head" data-reveal>
+      <span class="eyebrow lp-eyebrow">Pour les coursiers</span>
+      <h2>Des packages avec <span class="lp-grad">offres garanties</span></h2>
+      <p class="muted">Le quota n'est consommé qu'à la présentation effective d'une offre. Si la demande manque, une compensation est calculée et libérée par blocs.</p>
+    </div>
+    <div class="grid g3">
+      {% set tints = ['t-sky', 't-green', 't-orange', 't-violet', 't-pink', 't-sun'] %}
+      {% for p in packages %}
+      <article class="card tier lp-profile {{ tints[loop.index0 % 6] }} {{ 'featured' if loop.index0 == 2 }}" data-reveal style="--d:{{ loop.index0 % 3 }}">
+        {% if loop.index0 == 2 %}<span class="lp-ribbon">Équilibre idéal</span>{% endif %}
+        <h3>{{ p.name }}</h3>
+        <span class="price">{{ p.price | fcfa if p.price else 'Gratuit' }}<small class="muted"> / mois</small></span>
+        <ul class="lp-checks"><li>{{ p.monthly_quota }} offres présentées par mois</li>
+          <li>{% if p.compensation_cap %}Jusqu'à {{ p.compensation_cap }} offres compensées{% else %}Sans compensation{% endif %}</li>
+          <li>{% if loop.first %}Pour démarrer et s'intégrer{% elif loop.last %}Accès aux Direct Offers{% else %}Accessible sur proposition d'upgrade{% endif %}</li></ul>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="lp-section" id="partenaires">
+  <div class="container lp-commit">
+    <div data-reveal>
+      <span class="eyebrow lp-eyebrow">Pour les partenaires</span>
+      <h2>Une API pensée pour <span class="lp-grad">l'intégration</span></h2>
+      <p class="muted">Y-Food, Y-Shops et toute application de l'écosystème créent des livraisons, suivent leur état et reçoivent des webhooks signés. Les identifiants s'obtiennent auprès de l'administration Y-Transit.</p>
+      <pre class="card card-body mono small" style="white-space:pre-wrap;margin-top:1rem">POST /api/v1/deliveries
+Authorization: Bearer &lt;client_id&gt;.&lt;secret&gt;
+Idempotency-Key: CMD-2026-000128
+
+→ 201 {"success": true, "code": "delivery_created",
+       "data": {"status": "searching_courier", ...}}</pre>
+    </div>
+    <div class="grid g2">
+      <div class="lp-feature t-orange" data-reveal style="--d:0"><i class="fa-solid fa-repeat"></i><h3>Idempotence</h3><p>Une même requête envoyée deux fois ne crée qu'une livraison.</p></div>
+      <div class="lp-feature t-violet" data-reveal style="--d:1"><i class="fa-solid fa-signature"></i><h3>Webhooks signés</h3><p>HMAC-SHA256 horodaté, identifiant unique, nouvelles tentatives automatiques.</p></div>
+      <div class="lp-feature t-sky" data-reveal style="--d:2"><i class="fa-solid fa-user-lock"></i><h3>Isolation stricte</h3><p>Chaque partenaire ne voit que ses livraisons et le profil public du coursier affecté.</p></div>
+      <div class="lp-feature t-pink" data-reveal style="--d:3"><i class="fa-solid fa-shuffle"></i><h3>Relais inter-communes</h3><p>Livraisons longues découpées en segments avec passation confirmée.</p></div>
+    </div>
+  </div>
+</section>
+
+{% if open_communes %}
+<section class="lp-section">
+  <div class="container">
+    <div class="lp-head" data-reveal><span class="eyebrow lp-eyebrow">Recrutement ouvert</span><h2>Ces communes <span class="lp-grad">recrutent</span></h2>
+      <p class="muted">Le recrutement suit la demande réelle : la densité de coursiers est régulée commune par commune.</p></div>
+    <ul class="lp-zones">
+      {% set ztints = ['t-orange', 't-pink', 't-violet', 't-green', 't-sun', 't-sky'] %}
+      {% for c in open_communes %}<li class="{{ ztints[loop.index0 % 6] }}" data-reveal style="--d:{{ loop.index0 % 6 }}"><i class="fa-solid fa-location-dot"></i> {{ c.name }} <small>{{ c.department.name }}</small></li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+<section class="lp-section">
+  <div class="container">
+    <div class="lp-band" data-reveal>
+      <div>
+        <h2>Prêt à rouler avec nous ?</h2>
+        <p>Inscrivez-vous dans une commune ouverte ou faites-vous recommander par un coursier du réseau. Vos pièces sont vérifiées avant toute offre.</p>
+      </div>
+      <div class="row">
+        <a class="btn btn-lg lp-btn-sun" href="{{ url_for('auth.signup') }}">Devenir coursier</a>
+        <a class="btn btn-lg btn-light" href="{{ url_for('auth.login') }}">Se connecter</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Livraisons{% endblock %}
+{% block main %}
+{% call page_head('Livraisons') %}{% endcall %}
+<form class="card card-body row" method="get" style="gap:.4rem;margin-bottom:1rem">
+  <input name="q" value="{{ args.get('q', '') }}" placeholder="Numéro ou référence partenaire" class="grow">
+  <select name="commune_id"><option value="">Toutes communes</option>{% for c in communes %}<option value="{{ c.id }}" {{ 'selected' if args.get('commune_id') == c.id }}>{{ c.name }}</option>{% endfor %}</select>
+  <select name="status"><option value="">Tous états</option>{% for k, v in LABELS.items() %}<option value="{{ k }}" {{ 'selected' if args.get('status') == k }}>{{ v }}</option>{% endfor %}</select>
+  <button class="btn btn-sm">Filtrer</button></form>
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Livraison</th><th>Partenaire</th><th>Type</th><th>Distance</th><th>État</th><th>Frais</th></tr></thead><tbody>
+{% for d in items %}<tr><td><a href="{{ url_for('console.delivery', delivery_id=d.id) }}">{{ d.number }}</a><div class="small muted">{{ d.created_at | dt }} · {{ d.external_reference }}</div></td><td>{{ d.partner.name }}</td><td>{{ TYPES.get(d.delivery_type) }}</td><td>{{ d.distance_km }} km</td><td>{{ badge(d.status) }}{% if d.escalated_at %} <span class="badge red">Escaladée</span>{% endif %}</td><td>{{ d.fee | fcfa }}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">Aucune livraison.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

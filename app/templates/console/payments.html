@@ -1,0 +1,19 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Paiements{% endblock %}
+{% block main %}
+{% call page_head('Paiements des coursiers', 'Confirmation par webhook signé de l\'opérateur, ou vérification manuelle par une autre personne que celle qui a saisi.') %}{% endcall %}
+<div class="grid g2">
+<div class="card"><div class="card-head"><h3>À vérifier</h3></div><div class="table-wrap"><table class="table"><tbody>
+{% for p in review %}<tr><td class="mono small">{{ p.reference }}<div class="muted">{{ p.courier.user.display_name }} · {{ p.created_at | dt }}</div></td><td>{{ p.amount | fcfa }}<div class="small muted">{{ METHODS[p.method] }} {{ p.provider_reference or '' }}</div></td><td>{{ badge(p.status) }}</td>
+  <td>{% if can_finance %}<form method="post" class="row" style="gap:.2rem">{{ csrf() }}<input type="hidden" name="payment_id" value="{{ p.id }}"><input name="note" placeholder="Note / motif" style="max-width:130px"><button class="btn btn-sm btn-success" name="action" value="confirm">Confirmer</button><button class="btn btn-sm btn-outline" name="action" value="reject" formnovalidate>Rejeter</button></form>{% endif %}</td></tr>
+{% else %}<tr><td class="muted">Rien à vérifier.</td></tr>{% endfor %}</tbody></table></div></div>
+<form class="card card-body form" method="post">{{ csrf() }}<input type="hidden" name="action" value="cash"><h3>Encaissement en espèces</h3><p class="small muted">Sera confirmé par une autre personne habilitée.</p>
+  <input name="courier_id" placeholder="Identifiant du coursier (cr_…)" required>
+  <div class="row" style="gap:.3rem"><select name="package">{% for p in packages %}<option value="{{ p.code }}">{{ p.name }} — {{ p.price | fcfa }}</option>{% endfor %}</select><input name="amount" placeholder="Montant reçu" required></div><button class="btn btn-sm">Enregistrer</button></form>
+</div>
+<div class="card" style="margin-top:1.2rem"><div class="card-head"><h3>Derniers paiements</h3></div><div class="table-wrap"><table class="table"><tbody>
+{% for p in recent %}<tr><td class="mono small">{{ p.reference }}</td><td>{{ p.courier.user.display_name }}</td><td>{{ p.purpose }}</td><td>{{ p.amount | fcfa }}</td><td>{{ METHODS[p.method] }}</td><td>{{ badge(p.status) }} <span class="small muted">{{ p.confirmation_source }}</span></td>
+  <td>{% if p.status == 'confirmed' and can_finance %}<form method="post" class="row" style="gap:.2rem">{{ csrf() }}<input type="hidden" name="action" value="refund"><input type="hidden" name="payment_id" value="{{ p.id }}"><input name="reason" placeholder="Justification" required style="max-width:130px"><button class="btn btn-sm btn-outline" data-confirm="Rembourser ?">Rembourser</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

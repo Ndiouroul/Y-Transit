@@ -1,0 +1,15 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Coursiers{% endblock %}
+{% block main %}
+{% call page_head('Coursiers') %}{% endcall %}
+<form class="card card-body row" method="get" style="gap:.4rem;margin-bottom:1rem">
+  <input name="q" value="{{ args.get('q', '') }}" placeholder="Nom, email, numéro" class="grow">
+  <select name="commune_id"><option value="">Toutes communes</option>{% for c in communes %}<option value="{{ c.id }}" {{ 'selected' if args.get('commune_id') == c.id }}>{{ c.name }}</option>{% endfor %}</select>
+  <select name="status"><option value="">Tous états</option>{% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if args.get('status') == k }}>{{ v }}</option>{% endfor %}</select>
+  <select name="verification"><option value="">Toutes vérifications</option><option value="pending" {{ 'selected' if args.get('verification') == 'pending' }}>À vérifier</option><option value="verified" {{ 'selected' if args.get('verification') == 'verified' }}>Vérifiés</option><option value="rejected" {{ 'selected' if args.get('verification') == 'rejected' }}>Refusés</option></select>
+  <button class="btn btn-sm">Filtrer</button></form>
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Coursier</th><th>Commune</th><th>Transport</th><th>État</th><th>Vérification</th><th>Fiabilité</th></tr></thead><tbody>
+{% for c in items %}<tr><td><a href="{{ url_for('console.courier', courier_id=c.id) }}">{{ c.user.display_name }}</a><div class="small muted">{{ c.number }} · {{ c.user.email }}</div></td><td>{{ c.commune.name }}</td><td>{{ c.transport_type }}</td><td>{{ badge(c.status) }}</td><td>{{ badge(c.verification_status) }}</td><td>{{ c.performance_score | pct }}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">Aucun coursier.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

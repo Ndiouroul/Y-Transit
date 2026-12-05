@@ -1,0 +1,35 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Exploitation{% endblock %}
+{% block main %}
+{% call page_head('Tableau de bord', 'Vue ' ~ ('du réseau' if not has_any('territorial_manager') or has_any('admin','ops_manager') else 'de votre territoire')) %}{% endcall %}
+<div class="grid g4">
+  {{ stat('Livraisons (24 h)', today, 'fa-route') }}
+  {{ stat('En attente de coursier', (by_status.get('PENDING_DISPATCH', 0)) + (by_status.get('OFFERING', 0)), 'fa-hourglass-half') }}
+  {{ stat('Coursiers disponibles', courier_status.get('AVAILABLE', 0), 'fa-motorcycle', (courier_status.get('ON_DELIVERY', 0)) ~ ' en livraison') }}
+  {{ stat('Packages payants actifs', paid_subs, 'fa-box-open') }}
+</div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Capacité par commune</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Commune</th><th>Coursiers</th><th>Demande 30 j</th><th>Saturation</th></tr></thead><tbody>
+    {% for o in overview %}<tr><td><a href="{{ url_for('console.commune', commune_id=o.commune.id) }}">{{ o.commune.name }}</a>{% if o.commune.recruitment_open %} <span class="badge green">Recrute</span>{% endif %}</td><td>{{ o.active_couriers }} / {{ o.density_limit }}</td><td>{{ o.demand_30d }}</td>
+      <td><div class="meter"><span style="width:{{ [o.saturation * 100, 100] | min }}%"></span></div><span class="small">{{ o.saturation | pct }}</span></td></tr>{% else %}<tr><td class="muted">Aucune commune.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+  <div class="card"><div class="card-head"><h3>À traiter</h3></div><div class="card-body stack">
+    {% for c in pending %}<div class="kv"><span><i class="fa-solid fa-id-card"></i> Vérifier {{ c.user.display_name }} ({{ c.commune.name }})</span><a class="btn btn-sm" href="{{ url_for('console.courier', courier_id=c.id) }}">Examiner</a></div>{% endfor %}
+    {% for d in proposals %}<div class="kv"><span><i class="fa-solid fa-sliders"></i> {{ d.reason[:90] }}</span><a class="btn btn-sm" href="{{ url_for('console.regulation_page', status='proposed') }}">Décider</a></div>{% endfor %}
+    {% for p in to_review %}<div class="kv"><span><i class="fa-solid fa-money-bill-wave"></i> Paiement {{ p.reference }} · {{ p.amount | fcfa }}</span><a class="btn btn-sm" href="{{ url_for('console.payments_page') }}">Vérifier</a></div>{% endfor %}
+    {% for i in incidents %}<div class="kv"><span><i class="fa-solid fa-triangle-exclamation"></i> {{ i.description[:90] }}</span><a class="btn btn-sm" href="{{ url_for('console.quality_page') }}">Ouvrir</a></div>{% endfor %}
+    {% if not (pending or proposals or to_review or incidents) %}<p class="muted">Rien en attente.</p>{% endif %}
+  </div></div>
+</div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Livraisons en file d'attente</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for d in queued %}<tr><td><a href="{{ url_for('console.delivery', delivery_id=d.id) }}">{{ d.number }}</a><div class="small muted">{{ d.queue_reason }}</div></td><td>{{ d.dispatch_attempts }} tentative(s)</td><td>{% if d.escalated_at %}<span class="badge red">Escaladée</span>{% endif %}</td></tr>{% else %}<tr><td class="muted">Aucune.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+  <div class="card"><div class="card-head"><h3>Prévisions (7 jours)</h3></div><div class="table-wrap"><table class="table"><tbody>
+    {% for f in forecasts %}<tr><td>{{ f.scope_id }}</td><td>{{ f.predicted_demand }} demandes</td><td>risque {{ f.saturation_risk | pct }}</td><td class="small muted">confiance {{ f.confidence | pct }}</td></tr>{% else %}<tr><td class="muted">Aucune prévision (calcul quotidien).</td></tr>{% endfor %}
+  </tbody></table></div><div class="card-foot small muted">Estimations : moyenne mobile par jour de semaine, ajustée de la tendance.</div></div>
+</div>
+<div class="card" style="margin-top:1.2rem"><div class="card-head"><h3>Livraisons par état</h3></div><div class="card-body row" style="gap:.5rem;flex-wrap:wrap">
+  {% for k, v in by_status.items() %}<a href="{{ url_for('console.deliveries_list', status=k) }}">{{ badge(k) }} <strong>{{ v }}</strong></a>{% endfor %}</div></div>
+{% endblock %}

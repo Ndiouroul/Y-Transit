@@ -1,0 +1,21 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Observabilité{% endblock %}
+{% block main %}
+{% call page_head('Observabilité', 'API partenaires, webhooks, tâches planifiées et service comptable.') %}{% endcall %}
+<div class="grid g4">
+  {{ stat('Livraisons en distribution', offers_pending, 'fa-hourglass-half') }}
+  {{ stat('Webhooks en attente', wh.get('pending', 0), 'fa-paper-plane', 'échecs : ' ~ wh.get('failed', 0)) }}
+  {{ stat('Événements émis', last_seq, 'fa-list-ol', 'comptabilisés : ' ~ (acc.position if acc.position is defined else '?')) }}
+  {{ stat('Retard comptable', (last_seq - acc.position) if acc.position is defined else '—', 'fa-book') }}
+</div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>API (24 h)</h3></div><div class="table-wrap"><table class="table"><tbody>{% for code, n, avg in api %}<tr><td>HTTP {{ code }}</td><td>{{ n }} requête(s)</td><td>{{ '%.0f' % (avg or 0) }} ms en moyenne</td></tr>{% else %}<tr><td class="muted">Aucune requête.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h3>Tâches planifiées</h3></div><div class="table-wrap"><table class="table"><tbody>{% for j in jobs %}<tr><td>{{ j.key }}</td><td>{{ badge(j.status) }}</td><td class="small muted">{{ j.started_at | dt }}</td></tr>{% else %}<tr><td class="muted">Aucune exécution.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3>Webhooks en échec</h3></div><div class="table-wrap"><table class="table"><tbody>{% for w in failed %}<tr><td class="small">{{ w.created_at | dt }}</td><td>{{ w.event_type }}</td><td class="small muted">{{ w.last_error }}</td></tr>{% else %}<tr><td class="muted">Aucun.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h3>Dernières requêtes API</h3></div><div class="table-wrap"><table class="table"><tbody>{% for r in recent_api %}<tr><td class="small">{{ r.created_at | dt('%d/%m %H:%M:%S') }}</td><td class="mono small">{{ r.method }} {{ r.path }}</td><td>{{ r.status_code }}</td><td class="small muted">{{ r.duration_ms }} ms</td></tr>{% else %}<tr><td class="muted">Aucune.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% if acc.error %}<div class="notice warn" style="margin-top:1rem">Service comptable : {{ acc.error }}</div>{% endif %}
+{% endblock %}

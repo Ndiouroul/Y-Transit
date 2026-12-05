@@ -1,0 +1,16 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Régulation{% endblock %}
+{% block main %}
+{% call page_head('Régulation', 'Décisions explicables : entrées, règles appliquées, version des règles et du moteur.') %}{% endcall %}
+<form class="card card-body row" method="get" style="gap:.4rem;margin-bottom:1rem">
+  <select name="type"><option value="">Tous types</option>{% for k, v in TYPES.items() %}<option value="{{ k }}" {{ 'selected' if args.get('type') == k }}>{{ v }}</option>{% endfor %}</select>
+  <select name="status"><option value="">Tous statuts</option>{% for s in ('proposed', 'approved', 'rejected', 'applied', 'info') %}<option value="{{ s }}" {{ 'selected' if args.get('status') == s }}>{{ s }}</option>{% endfor %}</select><button class="btn btn-sm">Filtrer</button></form>
+<div class="card"><div class="table-wrap"><table class="table"><tbody>
+{% for d in items %}<tr><td class="small">{{ d.created_at | dt }}</td><td>{{ TYPES.get(d.decision_type, d.decision_type) }}<div class="small muted">{{ names.get(d.scope_id, d.scope_type ~ ' ' ~ d.scope_id) }}</div></td><td><a href="{{ url_for('console.decision', decision_id=d.id) }}">{{ d.reason }}</a></td><td>{{ badge(d.status) }}</td>
+  <td>{% if d.status == 'proposed' and can_regulate %}<form method="post" class="row" style="gap:.2rem">{{ csrf() }}<input type="hidden" name="decision_id" value="{{ d.id }}"><input name="note" placeholder="Note / motif" style="max-width:140px"><button class="btn btn-sm btn-success" name="approve" value="1">Approuver</button><button class="btn btn-sm btn-outline" name="approve" value="0">Rejeter</button></form>{% endif %}</td></tr>
+{% else %}<tr><td class="muted">Aucune décision.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card" style="margin-top:1.2rem"><div class="card-head"><h3>Prévisions de demande (7 jours)</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Commune</th><th>Demande prévue</th><th>Capacité disponible</th><th>Coursiers nécessaires</th><th>Risque de saturation</th><th>Confiance</th></tr></thead><tbody>
+{% for f in forecasts %}<tr><td>{{ names.get(f.scope_id, f.scope_id) }}</td><td>{{ f.predicted_demand }}</td><td>{{ f.capacity_available }}</td><td>{{ f.capacity_needed }}</td><td>{{ f.saturation_risk | pct }}</td><td>{{ f.confidence | pct }}</td></tr>{% else %}<tr><td class="muted">Aucune prévision.</td></tr>{% endfor %}
+</tbody></table></div><div class="card-foot small muted">Estimations ({{ forecasts[0].method if forecasts else 'moyenne mobile' }}) — à interpréter avec leur niveau de confiance.</div></div>
+{% endblock %}

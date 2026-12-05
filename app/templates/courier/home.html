@@ -1,0 +1,56 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Espace coursier{% endblock %}
+{% block main %}
+{% call page_head('Bonjour ' ~ (courier.user.first_name or courier.user.pseudo), 'Coursier ' ~ courier.number ~ ' · ' ~ courier.commune.name ~ (' · ' ~ courier.group.name if courier.group else '')) %}
+  <span data-courier-status>{{ badge(courier.status) }}</span>
+{% endcall %}
+{% if sanction %}<div class="notice warn" style="margin-bottom:1rem"><i class="fa-solid fa-scale-balanced"></i> Sanction en cours ({{ sanction.reason }}){% if sanction.end_at %} jusqu'au {{ sanction.end_at | dt }}{% endif %}. <a href="{{ url_for('courier.sanctions_page') }}">Détails et contestation</a></div>{% endif %}
+{% for p in proposals %}<div class="notice" style="margin-bottom:1rem"><i class="fa-solid fa-arrow-up-right-dots"></i> Proposition d'upgrade vers <strong>{{ p.to_package }}</strong> ouverte jusqu'au {{ p.expires_at | dt }}. <a href="{{ url_for('courier.packages_page') }}">Répondre</a></div>{% endfor %}
+
+<div class="grid g4">
+  {{ stat('Quota du mois', summary.monthly_remaining ~ ' / ' ~ summary.quota, 'fa-ticket', summary.consumed ~ ' offre(s) présentée(s)') }}
+  {{ stat('Compensations disponibles', summary.compensation_available, 'fa-hand-holding-heart', summary.compensation_pending ~ ' en réserve') }}
+  {{ stat('Direct Offers', summary.direct_offers, 'fa-bolt') }}
+  {{ stat('Fiabilité', courier.performance_score | pct, 'fa-chart-line', courier.trust_level) }}
+</div>
+
+<div class="grid g2" style="margin-top:1.2rem">
+  <div class="card"><div class="card-head"><h3><i class="fa-solid fa-signal"></i> Disponibilité</h3></div><div class="card-body">
+    <p class="muted small">Vous ne recevez des offres que lorsque vous êtes disponible. Impossible de changer pendant une offre ou une livraison.</p>
+    <div class="row" style="gap:.5rem">
+      <form method="post" action="{{ url_for('courier.set_status') }}">{{ csrf() }}<input type="hidden" name="wanted" value="available"><button class="btn btn-success" {{ 'disabled' if courier.status in ('AVAILABLE','OFFER_PENDING','ON_DELIVERY','SUSPENDED') }}><i class="fa-solid fa-circle-play"></i> Je suis disponible</button></form>
+      <form method="post" action="{{ url_for('courier.set_status') }}">{{ csrf() }}<input type="hidden" name="wanted" value="unavailable"><button class="btn btn-outline" {{ 'disabled' if courier.status in ('UNAVAILABLE','OFFER_PENDING','ON_DELIVERY','SUSPENDED','INACTIVE') }}><i class="fa-solid fa-circle-pause"></i> Me rendre indisponible</button></form>
+    </div>
+    {% if courier.status == 'QUOTA_EXHAUSTED' %}<p class="notice warn small" style="margin-top:.8rem">Quota épuisé : renouvellement le 1er du mois, ou souscrivez à un package supérieur.</p>{% endif %}
+  </div></div>
+
+  <div class="card offer-card" data-offer-poll="{{ url_for('courier.current_offer') }}" data-accept="{{ url_for('courier.answer_offer', offer_id='__ID__', action='accepter') }}" data-reject="{{ url_for('courier.answer_offer', offer_id='__ID__', action='refuser') }}">
+    <div class="card-head"><h3><i class="fa-solid fa-bell"></i> Offre en cours</h3><span class="badge amber hidden" data-offer-timer></span></div>
+    <div class="card-body">
+      <div data-offer-empty class="muted"><i class="fa-solid fa-satellite-dish"></i> En attente d'une offre… Gardez cette page ouverte.</div>
+      <div data-offer-box class="hidden">
+        <div class="kv"><span>Livraison</span><strong data-f="number"></strong></div>
+        <div class="kv"><span>Type</span><strong data-f="type"></strong></div>
+        <div class="kv"><span>Retrait</span><strong data-f="origin"></strong></div>
+        <div class="kv"><span>Destination</span><strong data-f="destination"></strong></div>
+        <div class="kv"><span>Distance · durée</span><strong><span data-f="distance_km"></span> km · <span data-f="duration_min"></span> min</strong></div>
+        <div class="kv"><span>Poids</span><strong><span data-f="weight_kg"></span> kg</strong></div>
+        <div class="kv"><span>Montant à encaisser</span><strong data-f="cod">—</strong></div>
+        <div class="kv"><span>Source décomptée</span><strong data-f="source"></strong></div>
+        <div class="row" style="gap:.5rem;margin-top:1rem">
+          <form method="post" data-offer-form="accept">{{ csrf() }}<button class="btn btn-success btn-lg"><i class="fa-solid fa-check"></i> Accepter</button></form>
+          <form method="post" data-offer-form="reject" class="row" style="gap:.3rem">{{ csrf() }}<input name="reason" placeholder="Motif (facultatif)" style="max-width:180px"><button class="btn btn-outline">Refuser</button></form>
+        </div>
+      </div>
+      <div data-offer-msg class="small muted" style="margin-top:.6rem"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:1.2rem"><div class="card-head"><h3><i class="fa-solid fa-route"></i> Mes courses actives</h3></div>
+  <div class="table-wrap"><table class="table"><tbody>
+  {% for s in segments %}<tr><td><strong>{{ s.delivery.number }}</strong> · segment {{ s.sequence }}/{{ s.delivery.segments | length }}<div class="small muted">{{ s.origin.address }} → {{ s.destination.address }}</div></td><td>{{ badge(s.status) }}</td><td class="right"><a class="btn btn-sm" href="{{ url_for('courier.course', segment_id=s.id) }}">Ouvrir</a></td></tr>
+  {% else %}<tr><td class="muted">Aucune course en cours.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

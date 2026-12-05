@@ -1,0 +1,12 @@
+{% extends "layouts/dashboard.html" %}
+{% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
+{% block title %}Décision{% endblock %}
+{% block main %}
+{% call page_head(TYPES.get(dec.decision_type, dec.decision_type), dec.scope_type ~ ' ' ~ dec.scope_id, url_for('console.regulation_page')) %}{{ badge(dec.status) }}{% endcall %}
+<div class="card card-body"><p><strong>{{ dec.reason }}</strong></p>
+  <div class="kv"><span>Moteur</span><strong>{{ dec.engine_version }}</strong></div><div class="kv"><span>Règles</span><strong>v{{ dec.rules_version }}</strong></div>
+  <div class="kv"><span>Créée</span><strong>{{ dec.created_at | dt }}</strong></div><div class="kv"><span>Décidée</span><strong>{{ dec.decided_at | dt }}</strong></div>
+  <h3>Règles appliquées</h3><ul class="small">{% for r in dec.rules_applied %}<li class="mono">{{ r }}</li>{% endfor %}</ul>
+  <h3>Entrées</h3><pre class="mono small" style="white-space:pre-wrap">{{ dec.inputs | tojson(indent=2) }}</pre>
+  <h3>Résultat</h3><pre class="mono small" style="white-space:pre-wrap">{{ dec.result | tojson(indent=2) }}</pre></div>
+{% endblock %}
