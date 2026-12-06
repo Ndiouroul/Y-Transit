@@ -37,6 +37,8 @@ def tick():
     _step(report, "sanctions_ended", quality.expire_sanctions)
     _step(report, "comp_blocks", compensation.release_blocks)
     _step(report, "webhooks", webhooks.process)
+    from . import platform
+    _step(report, "backups", platform.scheduled)
     day = quotas.local_today()
     run = claim_job("daily", f"daily:{day.isoformat()}")
     Session.commit()
@@ -55,6 +57,7 @@ def tick():
               lambda: Session.execute(delete(IdempotencyKey).where(IdempotencyKey.expires_at < utcnow())).rowcount)
         _step(daily, "api_logs_purged", lambda: Session.execute(delete(ApiRequestLog).where(
             ApiRequestLog.created_at < utcnow() - timedelta(days=30))).rowcount)
+        _step(daily, "accounting_backups", platform.check_accounting_backups)
         finish_job(run, **{k: str(v) for k, v in daily.items()})
         Session.commit()
         report["daily"] = daily

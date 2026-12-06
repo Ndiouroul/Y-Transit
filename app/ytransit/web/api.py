@@ -48,7 +48,7 @@ def authenticate():
     g.t0 = time.monotonic()
     _rid()
     g.partner = None
-    public = request.endpoint in ("api.health", "api.provider_webhook", "api.create_partner")
+    public = request.endpoint in ("api.health", "api.provider_webhook", "api.create_partner", "api.metrics")
     if public:
         if anon_limiter.blocked(client_ip()):
             abort(429)
@@ -99,6 +99,25 @@ def perm(name):
 def health():
     Session.execute(select(1))
     return envelope({"status": "ok", "version": "v1"})
+
+
+@bp.route("/metrics")
+def metrics():
+    """Exposition Prometheus (readme_cons §27) : jeton de service (YTRANSIT_SERVICE_TOKEN), jamais public."""
+    import hmac
+    from flask import Response
+    from sqlalchemy import func, select
+    from ..db import Session
+    from ..models import OutboxEvent
+    from ..services import platform
+    expected = current_app.config.get("SERVICE_TOKEN") or ""
+    given = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
+    if not expected or not hmac.compare_digest(given.encode(), expected.encode()):
+        return envelope_error(401, "unauthorized", "Jeton de service invalide.")
+    lines = [f'ytransit_deliveries_total{{status="{st}"}} {n}' for st, n in
+             Session.execute(select(Delivery.status, func.count()).group_by(Delivery.status))]
+    lines.append(f"ytransit_outbox_events_total {Session.scalar(select(func.count()).select_from(OutboxEvent)) or 0}")
+    return Response(platform.metrics(lines), mimetype="text/plain; version=0.0.4")
 
 
 @bp.route("/partners", methods=["POST"])

@@ -52,6 +52,8 @@ class User(Base):
     phone: Mapped[str] = mapped_column(String(30), default="")
     created_at = created()
     last_seen_at = mapped_column(DateTime, nullable=True)
+    language: Mapped[str] = mapped_column(String(5), default="fr")  # readme_cons §33
+    timezone: Mapped[str] = mapped_column(String(40), default="Africa/Dakar")
 
     roles = relationship("RoleAssignment", back_populates="user", foreign_keys="RoleAssignment.user_id",
                          lazy="selectin")
@@ -97,6 +99,7 @@ class RoleAssignment(Base):
     scope_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     granted_by_id: Mapped[str | None] = fk("users.id")
+    expires_at = mapped_column(DateTime, nullable=True)  # rôle temporaire (readme_cons §21)
     created_at = created()
     user = relationship("User", back_populates="roles", foreign_keys=[user_id])
 

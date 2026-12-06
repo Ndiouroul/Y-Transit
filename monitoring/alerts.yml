@@ -1,0 +1,43 @@
+# Règles d'alerte communes Cons (readme_cons §27) — générées par socle/apply_monitoring.sh pour le préfixe ytransit.
+groups:
+  - name: ytransit-socle
+    rules:
+      - alert: ServiceIndisponible
+        expr: up{job="ytransit"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "ytransit : API indisponible"}
+      - alert: ErreursRepetees
+        expr: sum(rate(ytransit_http_server_errors_total[10m])) > 0.05
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "ytransit : erreurs 5xx répétées"}
+      - alert: TempsDeReponseEleve
+        expr: histogram_quantile(0.95, sum by (le) (rate(ytransit_http_request_duration_seconds_bucket[10m]))) > 2.5
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: "ytransit : 95e centile du temps de réponse > 2,5 s"}
+      - alert: StockagePresquePlein
+        expr: ytransit_disk_bytes{kind="free"} / ignoring(kind) ytransit_disk_bytes{kind="total"} < 0.10
+        for: 10m
+        labels: {severity: critical}
+        annotations: {summary: "ytransit : moins de 10 % d'espace libre sur {{ $labels.volume }}"}
+      - alert: MemoireSaturee
+        expr: ytransit_host_memory_bytes{kind="available"} / ignoring(kind) ytransit_host_memory_bytes{kind="total"} < 0.05
+        for: 10m
+        labels: {severity: critical}
+        annotations: {summary: "ytransit : mémoire presque saturée"}
+      - alert: SauvegardeEnRetard
+        expr: time() - ytransit_backup_last_success_timestamp_seconds{kind="sql"} > 30 * 3600
+        for: 30m
+        labels: {severity: critical}
+        annotations: {summary: "ytransit : aucune sauvegarde réussie depuis 30 h"}
+      - alert: SauvegardeEnEchec
+        expr: ytransit_backup_last_run_failed == 1
+        labels: {severity: critical}
+        annotations: {summary: "ytransit : dernière opération {{ $labels.operation }} en échec"}
+      - alert: TestDeRestaurationEnRetard
+        expr: time() - ytransit_backup_last_success_timestamp_seconds{kind="restore_test"} > 8 * 86400
+        for: 1h
+        labels: {severity: warning}
+        annotations: {summary: "ytransit : aucun test de restauration réussi depuis 8 jours"}

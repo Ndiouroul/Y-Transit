@@ -435,8 +435,15 @@ def team():
     if request.method == "POST":
         action = f.get("action")
         if action == "invite":
+            expires = None
+            if f.get("expires_on"):
+                from datetime import datetime
+                try:
+                    expires = datetime.strptime(f["expires_on"], "%Y-%m-%d")
+                except ValueError:
+                    raise DomainError("Date d'expiration invalide.")
             identity.invite_staff(u, f.get("email"), f.get("role"), f.get("scope_type") or "global",
-                                  f.get("scope_id"), base_url())
+                                  f.get("scope_id"), base_url(), expires)
             flash("Invitation envoyée.", "success")
         elif action == "revoke":
             identity.revoke_role(u, f.get("assignment_id"))
@@ -465,10 +472,17 @@ def audit_log():
     return render_template("console/audit.html", items=Session.scalars(q.limit(300)).all(), args=request.args)
 
 
-@bp.route("/observabilite")
+@bp.route("/observabilite", methods=["GET", "POST"])
 @staff_required
 def observability():
     need(access.has_role(g.user, "admin", "ops_manager", "support"))
+    from ..services import platform
+    if request.method == "POST":
+        if not access.has_role(g.user, "admin"):
+            abort(403)
+        platform.request_action(g.user, request.form.get("action", ""), request.form.get("name", ""))
+        flash("Demande transmise au worker de sauvegarde.", "success")
+        return redirect(url_for("console.observability"))
     since = utcnow() - timedelta(hours=24)
     api = Session.execute(select(ApiRequestLog.status_code, func.count(), func.avg(ApiRequestLog.duration_ms))
                           .where(ApiRequestLog.created_at >= since).group_by(ApiRequestLog.status_code)).all()
@@ -477,7 +491,7 @@ def observability():
     except DomainError as exc:
         acc = {"error": str(exc)}
     last_seq = Session.scalar(select(func.max(OutboxEvent.seq))) or 0
-    return render_template("console/observability.html", api=api, wh=webhooks.stats(), acc=acc, last_seq=last_seq,
+    return render_template("console/observability.html", backups=platform.overview(), can_run_backups=access.has_role(g.user, "admin"), acc_backups=_safe_backups() if access.has_role(g.user, "admin") else None, api=api, wh=webhooks.stats(), acc=acc, last_seq=last_seq,
                            jobs=Session.scalars(select(JobRun).order_by(JobRun.started_at.desc()).limit(20)).all(),
                            failed=Session.scalars(select(WebhookDelivery).where(WebhookDelivery.status == "failed")
                                                   .order_by(WebhookDelivery.created_at.desc()).limit(30)).all(),
@@ -499,3 +513,10 @@ def notifications():
     return render_template("courier/notifications.html",
                            items=Session.scalars(q.order_by(Notification.created_at.desc()).limit(100)).all())
 
+
+
+def _safe_backups():
+    try:
+        return accounting_client.call("backups", {}, g.user)
+    except Exception:
+        return None

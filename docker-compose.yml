@@ -19,6 +19,7 @@ x-app-env: &app-env
   SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
   WEBHOOK_ALLOW_PRIVATE_NETWORKS: ${WEBHOOK_ALLOW_PRIVATE_NETWORKS:-false}
   AUTO_MIGRATE: "false"
+  BACKUP_DIR: /backups
 
 # Service comptable : sa propre base, et l'outbox opérationnelle en lecture seule.
 x-acc-env: &acc-env
@@ -114,7 +115,7 @@ services:
     environment: *app-env
     # Interface locale uniquement : exposer via un reverse proxy HTTPS.
     ports: ["127.0.0.1:${APP_PORT:-5002}:8000"]
-    volumes: [ytransit_storage:/app/storage]
+    volumes: [ytransit_storage:/app/storage, ytransit_backups:/backups:ro]
     networks: [backend, frontend]
     depends_on:
       bootstrap: {condition: service_completed_successfully}
@@ -124,11 +125,11 @@ services:
     <<: *hardening
     image: y-transit/app:dev
     command: ["python", "-m", "ytransit.worker"]
-    env_file: [.env]
+    env_file: [.env, .backup.env]
     environment:
       <<: *app-env
       WORKER_INTERVAL_SECONDS: ${WORKER_INTERVAL_SECONDS:-10}
-    volumes: [ytransit_storage:/app/storage]
+    volumes: [ytransit_storage:/app/storage, ytransit_backups:/backups]
     networks: [backend, frontend]
     healthcheck: {disable: true}
     depends_on:
@@ -140,7 +141,9 @@ services:
     image: y-transit/app:dev
     command: ["gunicorn", "--workers", "2", "-b", "0.0.0.0:8000", "ytransit.accounting.app:create_app()"]
     env_file: [.env]
-    environment: *acc-env
+    environment:
+      <<: *acc-env
+      ACCOUNTING_BACKUP_DIR: /backups
     networks: [backend, accounting]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
@@ -149,17 +152,21 @@ services:
       retries: 3
     depends_on:
       bootstrap: {condition: service_completed_successfully}
+    volumes: [accounting_backups:/backups:ro]
 
   accounting-worker:
     <<: *hardening
     image: y-transit/app:dev
     command: ["python", "-m", "ytransit.accounting.worker"]
-    env_file: [.env]
-    environment: *acc-env
+    env_file: [.env, .backup.env]
+    environment:
+      <<: *acc-env
+      ACCOUNTING_BACKUP_DIR: /backups
     networks: [backend, accounting]
     healthcheck: {disable: true}
     depends_on:
       bootstrap: {condition: service_completed_successfully}
+    volumes: [accounting_backups:/backups]
 
 networks:
   frontend:
@@ -169,6 +176,8 @@ networks:
     internal: true
 
 volumes:
+  ytransit_backups:
+  accounting_backups:
   postgres_data:
   accounting_data:
   ytransit_storage:
