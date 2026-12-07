@@ -1,15 +1,19 @@
 {% extends "layouts/dashboard.html" %}
+{% from "socle/drawer.html" import drawer, drawer_button %}
 {% from "partials/macros.html" import badge, empty, csrf, stat, page_head %}
 {% block title %}Équipes{% endblock %}
 {% block main %}
-{% call page_head('Équipes et rôles', 'Moindre privilège : chaque rôle est limité à son périmètre.') %}{% endcall %}
-<form class="card card-body form" method="post" style="margin-bottom:1rem">{{ csrf() }}<input type="hidden" name="action" value="invite"><h3>Inviter / attribuer un rôle</h3>
-  <div class="row" style="gap:.3rem"><input type="email" name="email" placeholder="Email" required class="grow"><select name="role">{% for k, v in ROLES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
-    <select name="scope_type"><option value="global">Global</option><option value="department">Département</option><option value="commune">Commune</option></select>
-    <select name="scope_id"><option value="">—</option>{% for d in departments %}<option value="{{ d.id }}">Dép. {{ d.name }}</option>{% endfor %}{% for c in communes %}<option value="{{ c.id }}">Commune {{ c.name }}</option>{% endfor %}</select></div>
-  <p class="small muted">Gestionnaire territorial : périmètre département ou commune. Autres rôles : global.</p><label class="small">Accès temporaire jusqu'au (facultatif)</label><input type="date" name="expires_on"><button class="btn btn-sm">Envoyer</button></form>
+{% call page_head('Équipes et rôles', 'Moindre privilège : chaque rôle est limité à son périmètre.') %}<div class="drawer-actions">{{ drawer_button('d-inviter', 'Inviter une personne', 'fa-user-plus', 'btn') }}</div>{% endcall %}
+
 <div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Personne</th><th>Rôle</th><th>Périmètre</th><th>Compte</th><th></th></tr></thead><tbody>
 {% for r in roles %}<tr><td>{{ r.user.display_name }}<div class="small muted">{{ r.user.email }}</div></td><td>{{ ROLES.get(r.role, r.role) }}</td><td>{{ names.get(r.scope_id, 'Global') if r.scope_id else 'Global' }}</td><td>{{ badge(r.user.state) }}</td>
   <td><form method="post">{{ csrf() }}<input type="hidden" name="action" value="revoke"><input type="hidden" name="assignment_id" value="{{ r.id }}"><button class="btn btn-sm btn-outline" data-confirm="Retirer ce rôle ?">Retirer</button></form></td></tr>{% endfor %}
 </tbody></table></div></div>
+{% call drawer('d-inviter', 'Inviter / attribuer un rôle', 'fa-user-plus', 'La personne reçoit un lien pour activer son accès ; elle choisit elle-même ses identifiants.') %}
+  <form data-ajax class="form" method="post">{{ csrf() }}<input type="hidden" name="action" value="invite">
+  <div class="row" style="gap:.3rem"><input type="email" name="email" placeholder="Email" required class="grow"><select name="role">{% for k, v in ROLES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <select name="scope_type"><option value="global">Global</option><option value="department">Département</option><option value="commune">Commune</option></select>
+    <select name="scope_id"><option value="">—</option>{% for d in departments %}<option value="{{ d.id }}">Dép. {{ d.name }}</option>{% endfor %}{% for c in communes %}<option value="{{ c.id }}">Commune {{ c.name }}</option>{% endfor %}</select></div>
+  <p class="small muted">Gestionnaire territorial : périmètre département ou commune. Autres rôles : global.</p><label class="small">Accès temporaire jusqu'au (facultatif)</label><input type="date" name="expires_on"><button class="btn" type="submit">Envoyer</button></form>
+{% endcall %}
 {% endblock %}

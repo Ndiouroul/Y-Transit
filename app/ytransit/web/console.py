@@ -478,7 +478,7 @@ def observability():
     need(access.has_role(g.user, "admin", "ops_manager", "support"))
     from ..services import platform
     if request.method == "POST":
-        if not access.has_role(g.user, "admin"):
+        if not g.user.is_system:  # sauvegardes : administrateur système (dashwood) uniquement
             abort(403)
         platform.request_action(g.user, request.form.get("action", ""), request.form.get("name", ""))
         flash("Demande transmise au worker de sauvegarde.", "success")
@@ -491,7 +491,7 @@ def observability():
     except DomainError as exc:
         acc = {"error": str(exc)}
     last_seq = Session.scalar(select(func.max(OutboxEvent.seq))) or 0
-    return render_template("console/observability.html", backups=platform.overview(), can_run_backups=access.has_role(g.user, "admin"), acc_backups=_safe_backups() if access.has_role(g.user, "admin") else None, api=api, wh=webhooks.stats(), acc=acc, last_seq=last_seq,
+    return render_template("console/observability.html", backups=platform.overview() if g.user.is_system else None, can_run_backups=g.user.is_system, acc_backups=_safe_backups() if g.user.is_system else None, api=api, wh=webhooks.stats(), acc=acc, last_seq=last_seq,
                            jobs=Session.scalars(select(JobRun).order_by(JobRun.started_at.desc()).limit(20)).all(),
                            failed=Session.scalars(select(WebhookDelivery).where(WebhookDelivery.status == "failed")
                                                   .order_by(WebhookDelivery.created_at.desc()).limit(30)).all(),

@@ -47,6 +47,8 @@ class User(Base):
     state: Mapped[str] = mapped_column(String(24), default="pending_activation", index=True)
     state_reason: Mapped[str] = mapped_column(Text, default="")
     is_owner: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Compte de l'administrateur système « dashwood » : créé au bootstrap, protégé, invisible (socle/sysaccount).
+    is_system: Mapped[bool] = mapped_column(Boolean, default=False)
     first_name: Mapped[str] = mapped_column(String(80), default="")
     last_name: Mapped[str] = mapped_column(String(80), default="")
     phone: Mapped[str] = mapped_column(String(30), default="")
@@ -62,7 +64,8 @@ class User(Base):
     @property
     def display_name(self):
         name = f"{self.first_name} {self.last_name}".strip()
-        return name or self.pseudo or self.email.split("@")[0]
+        from .socle import sysaccount
+        return sysaccount.display_name(self, name or self.pseudo or self.email.split("@")[0])
 
 
 class ActivationToken(Base):
@@ -243,6 +246,8 @@ class Courier(Base):
     integration_until = mapped_column(Date, nullable=True)
     recommended_by_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     documents: Mapped[dict] = mapped_column(JSON, default=dict)  # {kind: storage_key}
+    # Analyse des pièces par l'IA de Y-GPU (proposition d'aide à la vérification, jamais une décision) : socle.ai_review
+    ai_review: Mapped[dict] = mapped_column(JSON, default=dict)
     public_bio: Mapped[str] = mapped_column(String(280), default="")
     joined_at = created()
     user = relationship("User", back_populates="courier")

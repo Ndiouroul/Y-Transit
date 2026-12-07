@@ -39,6 +39,15 @@ class Config:
         self.TIMEZONE = os.getenv("APP_TIMEZONE", "Africa/Dakar")
         self.REDIS_URL = os.getenv("REDIS_URL", "")
         # readme_cons §24 : versions minimales des clients ; §33 : langues proposées.
+        # Serveur GPU Cons (readme_cons §11) : validations par l'IA.
+        self.YGPU_ENABLED = _bool("YGPU_ENABLED", False)
+        self.YGPU_BASE_URL = (os.getenv("YGPU_BASE_URL") or "").rstrip("/")
+        self.YGPU_API_KEY = os.getenv("YGPU_API_KEY", "")
+        self.YGPU_CALLBACK_SECRET = os.getenv("YGPU_CALLBACK_SECRET", "")
+        self.YGPU_MEDIA_BASE_URL = (os.getenv("YGPU_MEDIA_BASE_URL") or "").rstrip("/")
+        self.YGPU_VALIDATION_TIMEOUT = float(os.getenv("YGPU_VALIDATION_TIMEOUT", "30") or 30)
+        self.YGPU_CONVERSATION_TIMEOUT = float(os.getenv("YGPU_CONVERSATION_TIMEOUT", "60") or 60)
+        self.YGPU_USER_AGENT = "Y-Transit/1"
         # Jeton de service : métriques internes (Prometheus), appels serveur à serveur.
         self.SERVICE_TOKEN = os.getenv("YTRANSIT_SERVICE_TOKEN", "")
         self.MIN_CLIENT_VERSIONS = os.getenv("MIN_CLIENT_VERSIONS", "")
@@ -65,6 +74,10 @@ class Config:
         self.IDEMPOTENCY_TTL_HOURS = int(os.getenv("IDEMPOTENCY_TTL_HOURS", "72") or 72)
         self.WEBHOOK_TIMEOUT = float(os.getenv("WEBHOOK_TIMEOUT_SECONDS", "8") or 8)
         self.WEBHOOK_ALLOW_PRIVATE = _bool("WEBHOOK_ALLOW_PRIVATE_NETWORKS", self.ENV != "production")
+        # Projets Cons joignables sur le réseau interne partagé (ex. « y-food,y-shops ») : seuls ces noms d'hôte
+        # exacts échappent au contrôle anti-SSRF des webhooks ; tout autre hôte privé reste refusé.
+        self.WEBHOOK_INTERNAL_HOSTS = {h.strip().lower() for h in os.getenv("WEBHOOK_INTERNAL_HOSTS", "").split(",")
+                                       if h.strip()}
         self.ACTIVATION_TTL_HOURS = int(os.getenv("ACTIVATION_TTL_HOURS", "72"))
         self.TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "0") or 0)
 

@@ -107,6 +107,40 @@ def start_courier_signup(email, first_name, last_name, commune_id, base_url, inv
     return user, True
 
 
+RESEND_COOLDOWN = timedelta(minutes=2)
+
+
+def _resend_if_pending(user, base_url):
+    """Nouveau lien pour un compte encore en attente d'activation (lien expiré ou jamais reçu). Silencieux :
+    rien n'indique à l'appelant si le compte existe ; au plus un envoi toutes les 2 minutes par compte."""
+    if user is None or user.state != "pending_activation" or user.is_system:
+        return False
+    last = Session.scalar(select(func.max(ActivationToken.created_at)).where(ActivationToken.user_id == user.id,
+                                                                            ActivationToken.purpose == "activation"))
+    if last is not None and last > utcnow() - RESEND_COOLDOWN:
+        return False
+    raw = issue_token(user, "activation")
+    _send_link(user, raw, base_url, "Activez votre compte Y-Transit", "Nouveau lien d'activation")
+    audit(user, "account.activation_resent", "user", user.id, reason="Demande de nouveau lien par la personne")
+    return True
+
+
+def resend_from_token(raw, base_url):
+    """Depuis un lien expiré (ou remplacé) : le nouveau lien part à l'adresse du compte, jamais ailleurs."""
+    tok = Session.scalar(select(ActivationToken).where(ActivationToken.token_hash == sha256(raw or ""),
+                                                       ActivationToken.purpose == "activation"))
+    return _resend_if_pending(Session.get(User, tok.user_id) if tok else None, base_url)
+
+
+def resend_by_email(email, base_url):
+    """« Je n'ai pas reçu mon lien » : nouvel envoi si un compte en attente d'activation a cette adresse."""
+    email = (email or "").strip().lower()
+    if not email or "@" not in email:
+        raise DomainError("Adresse email invalide.")
+    user = Session.scalar(select(User).where(func.lower(User.email) == email))
+    return _resend_if_pending(user, base_url)
+
+
 def get_activation(raw):
     tok = get_token(raw, "activation")
     return tok, Session.get(User, tok.user_id)
@@ -132,8 +166,16 @@ def activate(raw, pseudo, password, password2, phone=None):
     return user
 
 
+def user_by_pseudo(pseudo):
+    ident = (pseudo or "").strip().lower()
+    if not ident:
+        return None
+    return Session.scalar(select(User).where(func.lower(User.pseudo) == ident))
+
+
 def authenticate(identifier, password):
-    user = user_by_login(identifier)
+    """Connexion par nom d'utilisateur (pseudo) uniquement ; l'email ne sert qu'aux liens de validation."""
+    user = user_by_pseudo(identifier)
     if not user or not user.password_hash or not check_password_hash(user.password_hash, password or ""):
         raise DomainError("Identifiant ou mot de passe incorrect.")
     if user.state not in ("active", "active_incomplete"):

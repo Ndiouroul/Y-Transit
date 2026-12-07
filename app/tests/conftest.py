@@ -73,6 +73,13 @@ DEMO_PWD = "demo-coursier-2026"
 
 def login(client, identifier):
     pwd = DEMO_PWD if identifier.endswith("@demo.ytransit.local") else PWD
+    if "@" in identifier:  # la connexion se fait par pseudo uniquement : on retrouve celui du compte
+        from sqlalchemy import func, select
+        from ytransit.db import Session
+        from ytransit.models import User
+        identifier = Session.scalar(select(User.pseudo).where(func.lower(User.email) == identifier.lower())) or identifier
+    if identifier == "direction":  # le propriétaire est promu compte système « dashwood » au bootstrap
+        identifier = "dashwood"
     r = client.post("/connexion", data={"identifier": identifier, "password": pwd})
     assert r.status_code == 302 and "/connexion" not in r.headers["Location"]
     return r

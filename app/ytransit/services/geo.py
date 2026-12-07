@@ -113,6 +113,54 @@ def estimate_minutes(distance, transport="moto", sector=None, data=None):
     return int(math.ceil(travel * access_factor + waits))
 
 
+# ------------------------------------------------------------------ référentiel national (socle/senegal.py)
+def ensure_senegal():
+    """Charge les 14 régions, 46 départements et communes du Sénégal (codes partagés avec tous les projets).
+
+    Idempotent : l'existant est conservé (réglages de régulation, coursiers, secteurs) ; seuls les éléments
+    manquants sont créés, et une commune existante sans code officiel reçoit le sien s'il est libre."""
+    from ..socle import senegal
+    created = 0
+    regions = {senegal.fold(r.name): r for r in Session.scalars(select(Region))}
+    departments = {senegal.fold(d.name): d for d in Session.scalars(select(Department))}
+    used_codes = set(Session.scalars(select(Commune.code)))
+    for region_name, deps in senegal.REGIONS.items():
+        region = regions.get(senegal.fold(region_name))
+        if region is None:
+            region = Region(name=region_name, country_code="SN")
+            Session.add(region)
+            Session.flush()
+            regions[senegal.fold(region_name)] = region
+            created += 1
+        for dep_name, items in deps.items():
+            dep = departments.get(senegal.fold(dep_name))
+            if dep is None:
+                dep = Department(region_id=region.id, name=dep_name)
+                Session.add(dep)
+                Session.flush()
+                departments[senegal.fold(dep_name)] = dep
+                created += 1
+            existing = {senegal.fold(c.name): c for c in Session.scalars(select(Commune).where(
+                Commune.department_id == dep.id))}
+            for name, code in items:
+                if senegal.fold(name) in existing or code in used_codes:
+                    continue
+                Session.add(Commune(department_id=dep.id, name=name, code=code))
+                used_codes.add(code)
+                created += 1
+    Session.flush()
+    return created
+
+
+def territory_tree():
+    """Référentiel actif pour les listes en cascade : [(région, [(département, [(nom, code)])])]."""
+    out = []
+    for r in Session.scalars(select(Region).order_by(Region.name)):
+        deps = [(d.name, [(c.name, c.code) for c in d.communes if c.active]) for d in r.departments]
+        out.append((r.name, [x for x in deps if x[1]]))
+    return [x for x in out if x[1]]
+
+
 # ------------------------------------------------------------------ administration du référentiel
 def create_region(actor, name, country_code="SN"):
     access.require(access.has_role(actor, "admin", "ops_manager"), "Réservé à l'administration.")

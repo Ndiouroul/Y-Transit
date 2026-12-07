@@ -2947,3 +2947,74 @@ Enfin, aucune décision importante ne doit rester inexplicable.
 **Y-Transit doit fonctionner comme un système de régulation logistique dynamique, capable d'équilibrer simultanément la demande, la capacité territoriale, les intérêts commerciaux, la disponibilité des coursiers et la qualité du service rendu.**
 
 Ce principe constitue la référence centrale pour toute évolution fonctionnelle ou technique de la plateforme.
+
+# Annexe — Pile de données et préparation de la version 2
+
+*Ajoutée le 2026-12-06. Décision du propriétaire. Règles communes : `readme_cons.md` §35.*
+
+## Trois systèmes de données, propres à Y-Transit
+
+La pile Docker de Y-Transit a **ses propres** instances. Aucune base n'est partagée avec un autre projet.
+
+- **PostgreSQL** : la source de vérité, avec une base séparée pour la comptabilité. Toute écriture métier commence ici.
+- **SeaweedFS**, bucket `ytransit-files` : tous les fichiers (pièces justificatives des coursiers (identité, permis, carte grise, photo), documents, preuves de livraison). Ce stockage est toujours actif (`YTR_STORAGE_BACKEND=s3` par défaut). Les fichiers sont servis par l'application après contrôle d'accès. Y-GPU les lit par un lien signé qui expire après 15 minutes (`/media/t`). À l'initialisation, les fichiers de l'ancien stockage local sont repris dans le bucket sans rien écraser.
+- **ArangoDB**, base `ytransit` : les **relations entre entités**. C'est une projection de PostgreSQL, réconciliée par le worker toutes les `GRAPH_SYNC_SECONDS` (300 s par défaut) et reconstructible à tout moment. Une panne d'ArangoDB ne bloque aucune opération.
+
+Identifiants dans `.env` (générés par `socle/integrate_datastack.py`, mode 600) : `YTR_SEAWEED_ACCESS_KEY`, `YTR_SEAWEED_SECRET_KEY`, `YTR_ARANGO_PASSWORD`. La configuration S3 de SeaweedFS (`seaweedfs-s3.local.json`) est générée et n'est pas versionnée. Les sauvegardes chiffrées comprennent PostgreSQL, le bucket et l'export JSONL du graphe.
+
+## Graphe des relations (`services/graph.py`, graphe `ytransit`)
+
+Le graphe ne contient aucune donnée personnelle : ni e-mail, ni téléphone, ni nom de personne, ni adresse, ni coordonnées, ni montant de paiement. Le test `tests/test_graph.py` le vérifie.
+
+Sommets :
+
+| Collection | Table source | Attributs copiés |
+|---|---|---|
+| `users` | `User` | state |
+| `regions` | `Region` | name, country_code |
+| `departments` | `Department` | name |
+| `communes` | `Commune` | name, code |
+| `sectors` | `Sector` | name, kind |
+| `couriers` | `Courier` | number, verification_status, transport_type, status, trust_level |
+| `groups` | `CourierGroup` | name, status |
+| `partners` | `Partner` | name, status |
+| `deliveries` | `Delivery` | number, status, delivery_type, created_at |
+| `subscriptions` | `PackageSubscription` | package_code, status, period_start, period_end |
+
+Arêtes :
+
+| Relation | Sens | Source (clé → clé) |
+|---|---|---|
+| `in_region` | `departments` → `regions` | `Department` (id → region_id) |
+| `in_department` | `communes` → `departments` | `Commune` (id → department_id) |
+| `in_commune` | `sectors` → `communes` | `Sector` (id → commune_id) |
+| `is_user` | `couriers` → `users` | `Courier` (id → user_id) |
+| `based_in` | `couriers` → `communes` | `Courier` (id → commune_id) |
+| `member_of` | `couriers` → `groups` | `Courier` (id → group_id) |
+| `covers` | `couriers` → `sectors` | `CourierSector` (courier_id → sector_id) |
+| `group_in` | `groups` → `communes` | `CourierGroup` (id → commune_id) |
+| `group_covers` | `groups` → `sectors` | `GroupSector` (group_id → sector_id) |
+| `requested_by` | `deliveries` → `partners` | `Delivery` (id → partner_id) |
+| `picks_up_in` | `deliveries` → `communes` | `Delivery` (id → pickup_commune_id) |
+| `drops_off_in` | `deliveries` → `communes` | `Delivery` (id → dropoff_commune_id) |
+| `carried` | `couriers` → `deliveries` | `DeliverySegment` (courier_id → delivery_id) |
+| `subscribed` | `couriers` → `subscriptions` | `PackageSubscription` (courier_id → id) |
+| `rated` | `deliveries` → `couriers` | `Rating` (delivery_id → courier_id) |
+
+Lecture des relations : `graph.neighbors("<collection>", "<id>", depth)`.
+
+## Version 2 : architecture hexagonale
+
+La version 2 réorganisera Y-Transit en ports et adaptateurs, selon la cible commune de `readme_cons.md` §35.4 :
+- `domain/` : règles métier en Python pur ;
+- `application/` : cas d'usage ;
+- `ports/` : interfaces ;
+- `adapters/` : PostgreSQL, SeaweedFS, ArangoDB, Y-GPU, paiements, e-mail, comptabilité, web.
+
+Pour la migration :
+- le module de stockage actuel devient l'adaptateur SeaweedFS du port `FileStore` ;
+- `services/graph.py` devient la déclaration du graphe côté domaine et l'adaptateur ArangoDB du port `RelationGraph` ;
+- les modules `services/*.py` se répartissent entre `domain/` et `application/` ;
+- les tests actuels restent le filet de sécurité de la migration.
+
+La pile de données ne change pas.

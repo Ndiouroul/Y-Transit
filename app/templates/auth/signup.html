@@ -9,7 +9,7 @@
 <p class="muted">Le recrutement dépend de la demande réelle de chaque commune : seules les communes ouvertes sont proposées.</p>
 {% endif %}
 {% if communes or invitation %}
-<form class="form" method="post">
+<form data-ajax class="form" method="post">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="invitation" value="{{ invitation }}">
   <div class="grid g2"><div class="field"><label for="first_name">Prénom</label><input id="first_name" name="first_name" required autocomplete="given-name"></div>

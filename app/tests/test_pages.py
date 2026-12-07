@@ -83,3 +83,35 @@ def test_signup_flow(client, world):
     assert r.status_code == 302 and "/coursier/profil" in r.headers["Location"]
     Session.expire_all()
     assert u.state == "active_incomplete" and u.courier.verification_status == "pending"
+
+
+def test_expired_activation_link_can_be_resent(client, app, monkeypatch):
+    """Lien expiré ou jamais reçu : nouveau lien envoyé à l'adresse du compte (page du lien ou formulaire)."""
+    from datetime import timedelta
+    from sqlalchemy import select
+    from ytransit.db import Session
+    from ytransit.models import ActivationToken, User
+    from ytransit.services import identity
+    from ytransit.utils import utcnow
+    sent = []
+    monkeypatch.setattr("ytransit.services.identity.mailer.send_email",
+                        lambda to, subject, tpl, **ctx: sent.append((to, ctx.get("link"))))
+    u = User(email="lent@test.local", first_name="Lent", last_name="Test", state="pending_activation")
+    Session.add(u)
+    Session.flush()
+    raw = identity.issue_token(u, "activation")
+    tok = Session.scalar(select(ActivationToken).where(ActivationToken.user_id == u.id))
+    tok.expires_at = tok.created_at = utcnow() - timedelta(days=5)
+    Session.commit()
+    page = client.get(f"/activation/{raw}")
+    assert page.status_code == 400 and "nouveau-lien" in page.get_data(as_text=True)
+    assert client.post(f"/activation/{raw}/nouveau-lien").status_code == 302
+    assert sent and sent[-1][0] == "lent@test.local"
+    new = sent[-1][1].rsplit("/", 1)[-1]
+    assert client.get(f"/activation/{new}").status_code == 200
+    n = len(sent)
+    client.post("/activation/renvoyer", data={"email": "lent@test.local"})
+    assert len(sent) == n  # moins de 2 minutes : pas de rafale
+    client.post("/activation/renvoyer", data={"email": "inconnu@test.local"})
+    assert len(sent) == n  # compte inconnu : rien, et réponse identique
+    assert client.get("/activation/renvoyer").status_code == 200

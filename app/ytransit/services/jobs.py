@@ -39,6 +39,10 @@ def tick():
     _step(report, "webhooks", webhooks.process)
     from . import platform
     _step(report, "backups", platform.scheduled)
+    from . import graph
+    _step(report, "graph", graph.sync)
+    from . import ai_review as courier_ai
+    _step(report, "ai_reviews", courier_ai.run)
     day = quotas.local_today()
     run = claim_job("daily", f"daily:{day.isoformat()}")
     Session.commit()

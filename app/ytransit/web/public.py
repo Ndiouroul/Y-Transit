@@ -1,5 +1,5 @@
 """Pages publiques : accueil, devenir coursier, évaluation d'une livraison, fichiers privés contrôlés, santé."""
-from flask import Blueprint, abort, g, render_template, request, send_file
+from flask import Blueprint, abort, current_app, g, render_template, request, send_file
 from sqlalchemy import func, select
 
 from ..db import Session
@@ -68,6 +68,24 @@ def media(key):
     resp = send_file(stream, mimetype=mimetype)
     resp.headers["Cache-Control"] = "private, no-store"
     resp.headers["Content-Disposition"] = "inline"
+    return resp
+
+
+@bp.route("/media/t/<path:key>")
+def media_signed(key):
+    """Accès temporaire à UN fichier pour le serveur GPU (readme_cons §11.5) : lien signé, expirant, sans session."""
+    from ..socle import medialink
+    if ".." in key or not medialink.check(current_app.config["SECRET_KEY"], key, request.args.get("exp"),
+                                          request.args.get("sig")):
+        abort(404)
+    try:
+        stream, mimetype = storage.open_stream(key)
+    except (DomainError, FileNotFoundError):
+        abort(404)
+    if stream is None:
+        abort(404)
+    resp = send_file(stream, mimetype=mimetype)
+    resp.headers["Cache-Control"] = "private, no-store"
     return resp
 
 

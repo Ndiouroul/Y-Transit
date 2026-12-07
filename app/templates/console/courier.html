@@ -16,6 +16,7 @@
     <div class="kv"><span>Transport</span><strong>{{ c.transport_type }} · {{ c.max_load_kg }} kg</strong></div>
     <div class="kv"><span>Secteurs</span><strong>{{ c.sectors | map(attribute='sector.name') | join(', ') or '—' }}</strong></div>
     {% for k, v in DOCS.items() %}<div class="kv"><span>{{ v }}</span><strong>{% if c.documents.get(k) and c.documents[k] != 'demo' %}<a href="{{ c.documents[k] | media }}" target="_blank" rel="noopener">Consulter</a>{% elif c.documents.get(k) %}démo{% else %}—{% endif %}</strong></div>{% endfor %}
+    {% if c.verification_status == 'pending' %}{% with review=c.ai_review %}{% include "partials/ai_review.html" %}{% endwith %}{% endif %}
     {% if c.verification_status == 'pending' %}
     <form class="form" method="post" style="margin-top:1rem">{{ csrf() }}<input type="hidden" name="action" value="verify">
       {% if missing %}<p class="notice warn small">Pièces manquantes : {{ missing | join(', ') }}</p>{% endif %}

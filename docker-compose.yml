@@ -4,14 +4,21 @@ name: y-transit
 x-app-env: &app-env
   APP_ENV: ${APP_ENV:-development}
   SECRET_KEY: ${SECRET_KEY:?SECRET_KEY doit etre defini dans .env}
-  POSTGRES_DSN: postgresql+psycopg://${POSTGRES_USER:-ytransit}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit etre defini dans .env}@postgres:5432/${POSTGRES_DB:-ytransit}
-  ACCOUNTING_URL: http://accounting:8000
+  POSTGRES_DSN: postgresql+psycopg://${POSTGRES_USER:-ytransit}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit etre defini dans .env}@ytransit-postgres:5432/${POSTGRES_DB:-ytransit}
+  ACCOUNTING_URL: http://ytransit-accounting:8000
   ACCOUNTING_API_TOKEN: ${ACCOUNTING_API_TOKEN:?ACCOUNTING_API_TOKEN doit etre defini dans .env}
-  REDIS_URL: redis://redis:6379/0
+  REDIS_URL: redis://ytransit-redis:6379/0
   STORAGE_PATH: /app/storage
-  STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
-  SEAWEED_ENDPOINT: ${SEAWEED_ENDPOINT:-http://seaweedfs:8333}
-  SEAWEED_BUCKET: ${SEAWEED_BUCKET:-ytransit-files}
+  STORAGE_BACKEND: ${YTR_STORAGE_BACKEND:-s3}
+  SEAWEED_ENDPOINT: ${YTR_SEAWEED_ENDPOINT:-http://ytransit-seaweedfs:8333}
+  SEAWEED_BUCKET: ${YTR_SEAWEED_BUCKET:-ytransit-files}
+  SEAWEED_SECRET_KEY: ${YTR_SEAWEED_SECRET_KEY:?YTR_SEAWEED_SECRET_KEY doit etre defini dans .env}
+  # Relations entre entités (projection de PostgreSQL, reconstruite à volonté) : ArangoDB.
+  ARANGO_URL: ${YTR_ARANGO_URL:-http://ytransit-arango:8529}
+  ARANGO_DB: ${YTR_ARANGO_DB:-ytransit}
+  ARANGO_USER: ${YTR_ARANGO_USER:-root}
+  ARANGO_PASSWORD: ${YTR_ARANGO_PASSWORD:?YTR_ARANGO_PASSWORD doit etre defini dans .env}
+  SEAWEED_ACCESS_KEY: ${YTR_SEAWEED_ACCESS_KEY:?YTR_SEAWEED_ACCESS_KEY doit etre defini dans .env}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:5002}
   SEED_DEMO: ${SEED_DEMO:-false}
   TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-0}
@@ -20,14 +27,17 @@ x-app-env: &app-env
   WEBHOOK_ALLOW_PRIVATE_NETWORKS: ${WEBHOOK_ALLOW_PRIVATE_NETWORKS:-false}
   AUTO_MIGRATE: "false"
   BACKUP_DIR: /backups
+  # Serveur GPU Cons (readme_cons §11) : réseau opencore-ygpu.
+  YGPU_BASE_URL: ${YGPU_BASE_URL:-http://ygpu:8000/api/v1}
+  YGPU_MEDIA_BASE_URL: ${YGPU_MEDIA_BASE_URL:-http://y-transit:8000}
 
 # Service comptable : sa propre base, et l'outbox opérationnelle en lecture seule.
 x-acc-env: &acc-env
   APP_ENV: ${APP_ENV:-development}
-  ACCOUNTING_DATABASE_URL: postgresql+psycopg://${ACC_POSTGRES_USER:-ytransit_acc}:${ACC_POSTGRES_PASSWORD:?ACC_POSTGRES_PASSWORD doit etre defini dans .env}@accounting-db:5432/${ACC_POSTGRES_DB:-ytransit_acc}
+  ACCOUNTING_DATABASE_URL: postgresql+psycopg://${ACC_POSTGRES_USER:-ytransit_acc}:${ACC_POSTGRES_PASSWORD:?ACC_POSTGRES_PASSWORD doit etre defini dans .env}@ytransit-accounting-db:5432/${ACC_POSTGRES_DB:-ytransit_acc}
   ACCOUNTING_API_TOKEN: ${ACCOUNTING_API_TOKEN:?ACCOUNTING_API_TOKEN doit etre defini dans .env}
   ACCOUNTING_SIGNING_KEY: ${ACCOUNTING_SIGNING_KEY:?ACCOUNTING_SIGNING_KEY doit etre defini dans .env}
-  OPERATIONS_READ_DSN: postgresql+psycopg://ytransit_outbox_reader:${OUTBOX_READER_PASSWORD:?OUTBOX_READER_PASSWORD doit etre defini dans .env}@postgres:5432/${POSTGRES_DB:-ytransit}
+  OPERATIONS_READ_DSN: postgresql+psycopg://ytransit_outbox_reader:${OUTBOX_READER_PASSWORD:?OUTBOX_READER_PASSWORD doit etre defini dans .env}@ytransit-postgres:5432/${POSTGRES_DB:-ytransit}
 
 x-hardening: &hardening
   read_only: true
@@ -37,7 +47,8 @@ x-hardening: &hardening
   restart: unless-stopped
 
 services:
-  postgres:
+  ytransit-postgres:
+    container_name: ytransit-postgres
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-ytransit}
@@ -53,7 +64,8 @@ services:
       timeout: 5s
       retries: 20
 
-  accounting-db:
+  ytransit-accounting-db:
+    container_name: ytransit-accounting-db
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: ${ACC_POSTGRES_DB:-ytransit_acc}
@@ -70,33 +82,47 @@ services:
       retries: 20
 
   # Limitation de débit partagée entre les processus (API partenaires, connexions).
-  redis:
+  ytransit-redis:
+    container_name: ytransit-redis
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     user: redis
     networks: [backend]
     <<: *hardening
 
-  # Stockage objet des pièces justificatives (activer avec STORAGE_BACKEND=s3) : docker compose --profile s3 up
-  seaweedfs:
-    profiles: ["s3"]
+  # Relations entre entités : ArangoDB, toujours actif (projection de PostgreSQL, source de vérité).
+  ytransit-arango:
+    container_name: ytransit-arango
+    image: arangodb:3.12
+    environment:
+      ARANGO_ROOT_PASSWORD: ${YTR_ARANGO_PASSWORD:?YTR_ARANGO_PASSWORD doit etre defini dans .env}
+    volumes: [graph_data:/var/lib/arangodb3]   # nouveau volume : l'ancien arango_data (ancienne pile) est conservé
+    networks: [backend]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Fichiers (images, PDF, pièces…) : SeaweedFS, toujours actif (pile de données Cons).
+  ytransit-seaweedfs:
+    container_name: ytransit-seaweedfs
     image: chrislusf/seaweedfs:3.80
     command: ["server", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data",
               "-master.volumeSizeLimitMB=1024"]
     volumes:
       - seaweed_data:/data
-      - ./seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+      - ./seaweedfs-s3.local.json:/etc/seaweedfs/s3.json:ro   # généré, non versionné (clés YTR_SEAWEED_*)
     networks: [backend]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
   # Initialisation unique : schémas, règles versionnées, compte d'administration, rôle de lecture de l'outbox.
-  bootstrap:
+  ytransit-bootstrap:
+    container_name: ytransit-bootstrap
     <<: *hardening
     build: {context: ., dockerfile: dockerfiles/Dockerfile}
     image: y-transit/app:dev
     restart: "no"
     command: ["python", "-m", "ytransit.bootstrap"]
+    volumes: [ytransit_storage:/app/storage]
     env_file: [.env]
     environment:
       <<: [*app-env, *acc-env]
@@ -104,11 +130,12 @@ services:
       BOOTSTRAP_STRICT: ${BOOTSTRAP_STRICT:-true}
     networks: [backend, accounting]
     depends_on:
-      postgres: {condition: service_healthy}
-      accounting-db: {condition: service_healthy}
-      redis: {condition: service_started}
+      ytransit-postgres: {condition: service_healthy}
+      ytransit-accounting-db: {condition: service_healthy}
+      ytransit-redis: {condition: service_started}
 
-  web:
+  ytransit-web:
+    container_name: ytransit-web
     <<: *hardening
     image: y-transit/app:dev
     env_file: [.env]
@@ -116,12 +143,17 @@ services:
     # Interface locale uniquement : exposer via un reverse proxy HTTPS.
     ports: ["127.0.0.1:${APP_PORT:-5002}:8000"]
     volumes: [ytransit_storage:/app/storage, ytransit_backups:/backups:ro]
-    networks: [backend, frontend]
+    networks:
+      backend:
+      frontend:
+      opencore:
+        aliases: [y-transit]
     depends_on:
-      bootstrap: {condition: service_completed_successfully}
+      ytransit-bootstrap: {condition: service_completed_successfully}
 
   # Tâches planifiées : expiration des offres, distribution, webhooks, cycles, compensations, régulation.
-  worker:
+  ytransit-worker:
+    container_name: ytransit-worker
     <<: *hardening
     image: y-transit/app:dev
     command: ["python", "-m", "ytransit.worker"]
@@ -130,13 +162,14 @@ services:
       <<: *app-env
       WORKER_INTERVAL_SECONDS: ${WORKER_INTERVAL_SECONDS:-10}
     volumes: [ytransit_storage:/app/storage, ytransit_backups:/backups]
-    networks: [backend, frontend]
+    networks: [backend, frontend, opencore]
     healthcheck: {disable: true}
     depends_on:
-      bootstrap: {condition: service_completed_successfully}
+      ytransit-bootstrap: {condition: service_completed_successfully}
 
   # Service comptable indépendant : API interne (jamais publiée) et consommateur d'événements.
-  accounting:
+  ytransit-accounting:
+    container_name: ytransit-accounting
     <<: *hardening
     image: y-transit/app:dev
     command: ["gunicorn", "--workers", "2", "-b", "0.0.0.0:8000", "ytransit.accounting.app:create_app()"]
@@ -151,10 +184,11 @@ services:
       timeout: 5s
       retries: 3
     depends_on:
-      bootstrap: {condition: service_completed_successfully}
+      ytransit-bootstrap: {condition: service_completed_successfully}
     volumes: [accounting_backups:/backups:ro]
 
-  accounting-worker:
+  ytransit-accounting-worker:
+    container_name: ytransit-accounting-worker
     <<: *hardening
     image: y-transit/app:dev
     command: ["python", "-m", "ytransit.accounting.worker"]
@@ -165,7 +199,7 @@ services:
     networks: [backend, accounting]
     healthcheck: {disable: true}
     depends_on:
-      bootstrap: {condition: service_completed_successfully}
+      ytransit-bootstrap: {condition: service_completed_successfully}
     volumes: [accounting_backups:/backups]
 
 networks:
@@ -175,7 +209,13 @@ networks:
   accounting:
     internal: true
 
+  # Réseau partagé avec le serveur GPU (créé par la pile GPUServeur, à démarrer en premier).
+  opencore:
+    name: opencore-ygpu
+    external: true
+
 volumes:
+  graph_data:
   ytransit_backups:
   accounting_backups:
   postgres_data:

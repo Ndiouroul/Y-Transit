@@ -373,3 +373,38 @@ def test_unavailability_reduces_compensation(world):
 
 def test_unused_imports_guard():
     assert Commune and hashlib
+
+
+def test_senegal_referential_and_estimate_without_gps(world):
+    """Référentiel national chargé (idempotent) et estimation par commune, sans coordonnées saisies."""
+    from sqlalchemy import func, select as _select
+    from ytransit.models import Commune as _Commune, Department as _Department, Region as _Region
+    from ytransit.services import deliveries, geo
+    geo.ensure_senegal()
+    Session.commit()
+    regions, deps = Session.scalar(_select(func.count()).select_from(_Region)), \
+        Session.scalar(_select(func.count()).select_from(_Department))
+    communes = Session.scalar(_select(func.count()).select_from(_Commune))
+    assert regions >= 14 and deps >= 46 and communes >= 540
+    assert geo.ensure_senegal() == 0  # second passage : rien à créer
+    assert Session.scalar(_select(_Commune).where(_Commune.code == "KEU-MALIKA")) is not None
+    body = {"pickup": {"address": "Rue 1, Mbao", "commune_code": "PIK-MBAO", "contact_name": "A",
+                       "contact_phone": "+221770000000"},
+            "dropoff": {"address": "Cité Keur Massar", "commune_code": "KEU-KEURMASSARNO",
+                        "contact_name": "B", "contact_phone": "+221770000009"}}
+    est = deliveries.estimate(world["partner"], body)
+    assert est["delivery_type"] == "inter_department" and est["dropoff_commune"] == "KEU-KEURMASSARNO"
+    assert geo.territory_tree()
+
+
+def test_webhook_internal_hosts_allowlist(app):
+    """Seuls les hôtes internes déclarés échappent au contrôle anti-SSRF des webhooks."""
+    import pytest as _pytest
+    from ytransit.services import partners
+    from ytransit.utils import DomainError as _DomainError
+    app.config.update(WEBHOOK_ALLOW_PRIVATE=False, WEBHOOK_INTERNAL_HOSTS={"y-food"})
+    assert partners.check_url("http://y-food:8000/api/v1/webhooks/ytransit")
+    with _pytest.raises(_DomainError):
+        partners.check_url("http://127.0.0.1:8000/x")
+    with _pytest.raises(_DomainError):
+        partners.check_url("http://user:pw@y-food:8000/x")

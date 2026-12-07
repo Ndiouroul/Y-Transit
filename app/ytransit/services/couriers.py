@@ -77,6 +77,8 @@ def complete_profile(courier, form, files):
         f = files.get(f"doc_{kind}") if files else None
         if f and f.filename:
             docs[kind] = storage.save_upload(f, f"couriers/{courier.id}", allowed=storage.DOC_EXT, max_mb=6)
+    if docs != (courier.documents or {}):
+        courier.ai_review = {}  # nouvelles pièces : nouvelle analyse par l'IA
     courier.documents = docs
     required = {"id_card", "photo"} | ({"license", "vehicle"} if transport in ("moto", "car", "van") else set())
     missing = [DOCUMENT_KINDS[k] for k in required if k not in docs]

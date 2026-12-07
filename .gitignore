@@ -21,3 +21,6 @@ node_modules/.cache/
 # Model files
 *.gguf
 .backup.env
+
+# Configuration S3 générée (secrets)
+seaweedfs-s3.local.json

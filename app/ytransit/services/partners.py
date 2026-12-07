@@ -156,6 +156,8 @@ def check_url(url):
         raise DomainError("URL de webhook invalide.")
     if parsed.username or parsed.password:
         raise DomainError("Identifiants interdits dans l'URL du webhook.")
+    if parsed.hostname.lower() in (current_app.config.get("WEBHOOK_INTERNAL_HOSTS") or set()):
+        return parsed  # service interne Cons déclaré explicitement (réseau privé partagé)
     if current_app.config.get("ENV") == "production" and parsed.scheme != "https":
         raise DomainError("Les webhooks doivent utiliser HTTPS.")
     if current_app.config.get("WEBHOOK_ALLOW_PRIVATE"):
