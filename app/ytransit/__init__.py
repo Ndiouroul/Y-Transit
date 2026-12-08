@@ -50,13 +50,27 @@ def create_app(**overrides):
     filters.register(app)
 
     from .web.api import bp as api_bp
+    from .web.app_api import bp as app_api_bp
     from .web.auth import bp as auth_bp
     from .web.console import bp as console_bp
     from .web.courier import bp as courier_bp
     from .web.public import bp as public_bp
-    for blueprint in (public_bp, auth_bp, courier_bp, console_bp, api_bp):
+    for blueprint in (public_bp, auth_bp, courier_bp, console_bp, api_bp, app_api_bp):
         app.register_blueprint(blueprint)
     csrf.exempt(api_bp)  # API : secrets partenaires et webhooks signés, jamais de cookie de session
+    csrf.exempt(app_api_bp)  # API de l'application : jeton Bearer, jamais de cookie de session
+
+    @app.before_request
+    def legacy_pages_to_frontend():
+        """Les pages coursier sont servies par le front-end (5002) ; la console d'exploitation reste ici."""
+        front = app.config.get("FRONTEND_BASE_URL")
+        if request.method != "GET" or app.config.get("TESTING") or not front:
+            return None
+        target = legacy_target(request.path)
+        if target is None:
+            return None
+        qs = request.query_string.decode()
+        return redirect(front + target + (f"?{qs}" if qs else ""))
 
     from .models import User
 
@@ -152,6 +166,22 @@ def create_app(**overrides):
     from .utils import DomainError as _SysError
     sysaccount.install(app, _SysUser, _SysError)
     return app
+
+
+def legacy_target(path):
+    """Chemin du front-end correspondant à une ancienne page coursier ; None = page conservée ici."""
+    path = path.rstrip("/") or "/"
+    fixed = {"/": "/", "/devenir-coursier": "/inscription", "/mot-de-passe/oublie": "/mot-de-passe-oublie",
+             "/activation/renvoyer": "/inscription", "/coursier": "/coursier", "/coursier/profil": "/coursier/profil",
+             "/coursier/historique": "/coursier/historique", "/coursier/notifications": "/notifications"}
+    if path in fixed:
+        return fixed[path]
+    for prefix in ("/activation/", "/mot-de-passe/reinitialiser/", "/coursier/course/"):
+        if path.startswith(prefix) and path.count("/") == prefix.count("/"):
+            return path
+    if path.startswith("/coursier/"):
+        return "/coursier"
+    return None
 
 
 def initialize(app):

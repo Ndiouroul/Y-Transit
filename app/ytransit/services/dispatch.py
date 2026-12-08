@@ -21,7 +21,7 @@ from ..db import Session, lock_row
 from ..models import (Commune, Courier, CourierGroup, Delivery, DeliveryOffer, DeliverySegment, RegulationDecision,
                       Sanction)
 from ..utils import DomainError, NotFound, utcnow
-from . import geo, quotas, rules
+from . import couriers, geo, quotas, rules
 from .common import emit, notify
 
 ENGINE = "dispatch-1.0"
@@ -41,6 +41,18 @@ def _eligible_communes(segment, data):
     return origin, ids
 
 
+def delivery_value(delivery):
+    """Valeur en jeu : valeur déclarée des marchandises ou montant à encaisser (le plus élevé)."""
+    p = delivery.parcel or {}
+    vals = []
+    for v in (p.get("declared_value"), p.get("cod_amount"), delivery.cod_amount):
+        try:
+            vals.append(float(v or 0))
+        except (TypeError, ValueError):
+            pass
+    return max(vals or [0])
+
+
 def _excluded(segment):
     """Coursiers ayant déjà refusé ou laissé expirer une offre pour ce segment."""
     return set(Session.scalars(select(DeliveryOffer.courier_id).where(DeliveryOffer.segment_id == segment.id)))
@@ -51,6 +63,7 @@ def candidates(segment, delivery, data=None):
     data = data or rules.current()
     origin, commune_ids = _eligible_communes(segment, data)
     weight = float((delivery.parcel or {}).get("weight_kg") or 1)
+    value = delivery_value(delivery)
     allowed_transport = (delivery.constraints or {}).get("transport") or []
     long_haul = (segment.distance_km or 0) > float(data["routing"]["max_leg_km"]) * 0.6
     excluded = _excluded(segment)
@@ -75,6 +88,8 @@ def candidates(segment, delivery, data=None):
             reason = "sanction active"
         elif allowed_transport and c.transport_type not in allowed_transport:
             reason = "moyen de transport non demandé"
+        elif value and 0 < couriers.max_delivery_value(c, data) < value:
+            reason = "valeur trop élevée pour son niveau (papiers non vérifiés)"
         elif weight > min(float(c.max_load_kg or 0), float(tr.get("max_kg", 0))):
             reason = "charge trop lourde"
         elif long_haul and not tr.get("long_haul"):

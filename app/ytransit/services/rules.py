@@ -31,6 +31,9 @@ DEFAULTS = {
                      "release_lookahead_days": 7},  # §7.6, §7.7
     "density": {"step_percent": 5, "rounding": "ceil", "min_saturation": 0.9, "sustained_days": 14},  # §3.6
     "integration": {"days": 30, "min_deliveries": 10},  # §8.4
+    # Valeur maximale d'une livraison (valeur déclarée ou montant à encaisser, F CFA) selon le niveau du coursier :
+    # photo de profil seule → petites livraisons ; papiers vérifiés → sans plafond (0).
+    "papers": {"photo_max_value": 5000, "verified_max_value": 0},
     "offers": {"present_seconds": 45, "response_seconds": 90},  # §12.6 — délais de présentation / réponse
     "dispatch": {"retry_seconds": 60, "escalate_after_attempts": 5, "max_candidates": 25,
                  "leader_fallback_only": False, "allow_neighbour_communes": True,

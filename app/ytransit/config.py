@@ -36,6 +36,9 @@ class Config:
         self.AUTO_MIGRATE = _bool("AUTO_MIGRATE", True)
 
         self.PUBLIC_BASE_URL = (os.getenv("PUBLIC_BASE_URL") or "").rstrip("/")
+        # Front-end séparé (porte d'entrée 5002) : liens des emails et anciennes pages coursier redirigées.
+        self.FRONTEND_BASE_URL = (os.getenv("FRONTEND_BASE_URL") or "").rstrip("/")
+        self.CONSOLE_URL = os.getenv("CONSOLE_URL") or ""  # console d'exploitation (API, port long)
         self.TIMEZONE = os.getenv("APP_TIMEZONE", "Africa/Dakar")
         self.REDIS_URL = os.getenv("REDIS_URL", "")
         # readme_cons §24 : versions minimales des clients ; §33 : langues proposées.

@@ -1,0 +1,14 @@
+{
+  "name": "Y-Transit Coursiers",
+  "short_name": "Y-Transit",
+  "description": "Recevez des offres de livraison près de chez vous, acceptez-les et livrez.",
+  "start_url": "/coursier",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1d5bd6",
+  "lang": "fr",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

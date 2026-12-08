@@ -1,5 +1,13 @@
 name: y-transit
 
+# Découpage (comme Y-Food) :
+# - ytransit-frontend : affichage uniquement (application Vue, PWA) — frontend/ ; porte d'entrée 127.0.0.1:5002,
+#   relaie /api et /media vers ytransit-api (même origine : aucun CORS, aucun cookie) ;
+# - ytransit-api      : logique métier (API de l'application /api/app, API partenaires /api/v1, webhooks,
+#   console d'exploitation /gestion) sur un port long, 127.0.0.1:50082 ;
+# - ytransit-worker, service comptable séparé, PostgreSQL, Redis, ArangoDB, SeaweedFS.
+# 5000 à 5007 sont réservés aux portes d'entrée des projets Cons.
+
 # Valeurs sensibles : aucune valeur par défaut, elles viennent de .env (voir .env.example).
 x-app-env: &app-env
   APP_ENV: ${APP_ENV:-development}
@@ -20,6 +28,9 @@ x-app-env: &app-env
   ARANGO_PASSWORD: ${YTR_ARANGO_PASSWORD:?YTR_ARANGO_PASSWORD doit etre defini dans .env}
   SEAWEED_ACCESS_KEY: ${YTR_SEAWEED_ACCESS_KEY:?YTR_SEAWEED_ACCESS_KEY doit etre defini dans .env}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:5002}
+  # Front-end séparé : liens des emails (activation, mot de passe) et anciennes pages coursier redirigées.
+  FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5002}
+  CONSOLE_URL: ${CONSOLE_URL:-http://localhost:50082/gestion}
   SEED_DEMO: ${SEED_DEMO:-false}
   TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-0}
   FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
@@ -134,14 +145,14 @@ services:
       ytransit-accounting-db: {condition: service_healthy}
       ytransit-redis: {condition: service_started}
 
-  ytransit-web:
-    container_name: ytransit-web
+  ytransit-api:
+    container_name: ytransit-api
     <<: *hardening
     image: y-transit/app:dev
     env_file: [.env]
     environment: *app-env
-    # Interface locale uniquement : exposer via un reverse proxy HTTPS.
-    ports: ["127.0.0.1:${APP_PORT:-5002}:8000"]
+    # Logique métier sur un port long (5000–5007 réservés aux portes d'entrée) ; exposer via un reverse proxy HTTPS.
+    ports: ["127.0.0.1:${API_PORT:-50082}:8000"]
     volumes: [ytransit_storage:/app/storage, ytransit_backups:/backups:ro]
     networks:
       backend:
@@ -150,6 +161,22 @@ services:
         aliases: [y-transit]
     depends_on:
       ytransit-bootstrap: {condition: service_completed_successfully}
+
+  # Porte d'entrée : application Vue des coursiers et de l'exploitation.
+  ytransit-frontend:
+    container_name: ytransit-frontend
+    build:
+      context: ./frontend
+    image: y-transit/frontend:dev
+    environment:
+      YTRANSIT_API_UPSTREAM: http://ytransit-api:8000
+    ports: ["127.0.0.1:${FRONT_PORT:-5002}:8080"]
+    networks: [frontend]
+    read_only: true
+    tmpfs: ["/tmp", "/var/cache/nginx", "/var/run", "/etc/nginx/conf.d"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    depends_on: [ytransit-api]
 
   # Tâches planifiées : expiration des offres, distribution, webhooks, cycles, compensations, régulation.
   ytransit-worker:

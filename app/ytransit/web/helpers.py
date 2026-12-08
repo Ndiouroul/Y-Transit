@@ -153,6 +153,7 @@ class RateLimiter:
 
 
 auth_limiter = RateLimiter("auth", limit=10, window=600)
+availability_limiter = RateLimiter("avail", limit=120, window=600)  # vérifications pendant la saisie
 login_account_limiter = RateLimiter("login_acc", limit=10, window=900)
 login_ip_limiter = RateLimiter("login_ip", limit=100, window=900)
 otp_limiter = RateLimiter("otp", limit=10, window=900)

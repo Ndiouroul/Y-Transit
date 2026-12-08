@@ -33,6 +33,11 @@ MIGRATIONS = [
      lambda c: migrations.add_column(c, "couriers", "ai_review", "JSON NULL")),
     ("0004_system_account", "Compte de l'administrateur système dashwood (créé au bootstrap, invisible)",
      lambda c: migrations.add_column(c, "users", "is_system", "BOOLEAN NOT NULL DEFAULT FALSE")),
+    ("0005_user_address", "Adresse de la personne, saisie à la finalisation de l'inscription",
+     lambda c: migrations.add_column(c, "users", "address", "VARCHAR(255) NOT NULL DEFAULT ''")),
+    ("0006_courier_papers", "Photo seule obligatoire ; papiers vérifiés pour les livraisons de plus grande valeur",
+     lambda c: (migrations.add_column(c, "couriers", "papers_verified_at", "TIMESTAMP NULL"),
+                migrations.add_column(c, "couriers", "papers_note", "TEXT NOT NULL DEFAULT ''"))),
 ]
 
 

@@ -85,11 +85,7 @@ def commune(commune_id):
         elif action == "direct_offers":
             payments.set_direct_offers_commune(u, c.id, f.get("enabled") == "1", f.get("reason"))
         elif action == "recruitment":
-            need(access.can_regulate(u))
-            c.recruitment_open = f.get("open") == "1"
-            from ..services.common import audit
-            audit(u, "commune.recruitment_toggled", "commune", c.id, after={"open": c.recruitment_open},
-                  reason=f.get("reason", ""))
+            geo.set_recruitment(u, c.id, f.get("open") == "1", f.get("reason", ""))
         flash("Enregistré.", "success")
         return redirect(url_for("console.commune", commune_id=c.id))
     from ..models import DensityChange

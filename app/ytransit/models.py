@@ -52,6 +52,7 @@ class User(Base):
     first_name: Mapped[str] = mapped_column(String(80), default="")
     last_name: Mapped[str] = mapped_column(String(80), default="")
     phone: Mapped[str] = mapped_column(String(30), default="")
+    address: Mapped[str] = mapped_column(String(255), default="")
     created_at = created()
     last_seen_at = mapped_column(DateTime, nullable=True)
     language: Mapped[str] = mapped_column(String(5), default="fr")  # readme_cons §33
@@ -249,11 +250,47 @@ class Courier(Base):
     # Analyse des pièces par l'IA de Y-GPU (proposition d'aide à la vérification, jamais une décision) : socle.ai_review
     ai_review: Mapped[dict] = mapped_column(JSON, default=dict)
     public_bio: Mapped[str] = mapped_column(String(280), default="")
+    # Niveau « papiers » : pièce d'identité (+ permis et carte grise si motorisé) vérifiés par l'exploitation.
+    # Sans cette vérification, le coursier (photo seule) ne reçoit que des livraisons de petite valeur.
+    papers_verified_at = mapped_column(DateTime, nullable=True)
+    papers_note: Mapped[str] = mapped_column(Text, default="")
     joined_at = created()
     user = relationship("User", back_populates="courier")
     commune = relationship("Commune")
     group = relationship("CourierGroup", foreign_keys=[group_id])
     sectors = relationship("CourierSector", back_populates="courier", lazy="selectin")
+    experiences = relationship("CourierExperience", order_by="CourierExperience.start_year.desc()", lazy="selectin",
+                               cascade="all, delete-orphan")
+    trainings = relationship("CourierTraining", order_by="CourierTraining.year.desc()", lazy="selectin",
+                             cascade="all, delete-orphan")
+
+
+class CourierExperience(Base):
+    """Expérience déclarée par le coursier (entreprise, à son compte, domaine, années) : enrichit son profil."""
+    __tablename__ = "courier_experiences"
+    id: Mapped[str] = pk("cex_")
+    courier_id: Mapped[str] = fk("couriers.id", nullable=False)
+    title: Mapped[str] = mapped_column(String(120))  # poste ou activité
+    organization: Mapped[str] = mapped_column(String(120), default="")  # vide si à son compte
+    self_employed: Mapped[bool] = mapped_column(Boolean, default=False)
+    domain: Mapped[str] = mapped_column(String(120), default="")
+    start_year: Mapped[int] = mapped_column(Integer)
+    end_year: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None = en cours
+    description: Mapped[str] = mapped_column(String(500), default="")
+    created_at = created()
+
+
+class CourierTraining(Base):
+    """Formation déclarée par le coursier (intitulé, école ou université, domaine, année)."""
+    __tablename__ = "courier_trainings"
+    id: Mapped[str] = pk("ctr_")
+    courier_id: Mapped[str] = fk("couriers.id", nullable=False)
+    title: Mapped[str] = mapped_column(String(120))
+    school: Mapped[str] = mapped_column(String(120), default="")
+    domain: Mapped[str] = mapped_column(String(120), default="")
+    year: Mapped[int] = mapped_column(Integer)
+    description: Mapped[str] = mapped_column(String(500), default="")
+    created_at = created()
 
 
 class CourierSector(Base):

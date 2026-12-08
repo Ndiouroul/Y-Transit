@@ -239,6 +239,18 @@ def create_commune(actor, department_id, form):
     return c
 
 
+def set_recruitment(actor, commune_id, open_, reason=""):
+    """Ouverture / fermeture du recrutement des coursiers dans une commune (régulation)."""
+    access.require(access.can_regulate(actor), "Réservé aux responsables de la régulation.")
+    c = Session.get(Commune, commune_id or "")
+    if not c:
+        raise NotFound("Commune introuvable.")
+    access.require_commune(actor, c.id)
+    c.recruitment_open = bool(open_)
+    audit(actor, "commune.recruitment_toggled", "commune", c.id, after={"open": c.recruitment_open}, reason=reason)
+    return c
+
+
 def update_commune(actor, commune_id, form):
     c = Session.get(Commune, commune_id or "")
     if not c:
